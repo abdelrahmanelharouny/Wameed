@@ -1,0 +1,45 @@
+# --- Datasets: never commit research datasets (license + size constraints) ---
+data/raw/
+data/interim/
+data/processed/
+data/annotations/
+!data/manifests/
+data/manifests/*.json.tmp
+
+# Large derived artifacts
+*.h5
+*.npy
+*.npz
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Model / experiment outputs
+model_artifacts/
+mlruns/
+lightning_logs/
+
+# Environment & secrets
+.env
+*.key
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
