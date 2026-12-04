@@ -1,0 +1,77 @@
+# Wameed — Project Governance
+
+**Version:** 0.1 · **Date:** 2026-12-04 · Reference: master §25–§29.
+
+## 1. Roadmap & Gates (P0–P16)
+
+| Phase | Focus | Gate (mandatory pass condition) |
+| --- | --- | --- |
+| P0 Initiation | Charter, scope, SRS, governance | **G0:** scope/requirements reviewed; claims consistent with available data — *pending user/team sign-off* |
+| P1 Dataset audit | Sources, licenses, integrity | **G1:** no dataset enters training without verified provenance, license, schema, dedup |
+| P2 Hardware feasibility | Camera/excitation design, safety | **G2:** hardware direction + acquisition architecture + safety plan approved by qualified electrical engineer |
+| P3 Data platform | Loaders, ontology, splits, tests | **G3:** a second developer can reproduce data preparation from docs + authorized files |
+| P4 Quality & classical CV | Preprocessing, quality gates | Transformations do not distort crack geometry |
+| P5 Classification | ELPV baseline | Documented performance on non-leaked split with stated limits |
+| P6 Detection | PVEL-AD baseline | Per-class results visible; rare classes not hidden |
+| P7 Segmentation | U-Net → SegFormer | No generalization claim without external test |
+| P8 Geometry | Metrics engine | Metrics agree with manual references |
+| P9 Connectivity | Topology graph | Graph connectivity ≠ power loss without calibration |
+| P10 Power model | Calibration | Insufficient data ⇒ ship as experimental/relative only |
+| P11 Real-time pipeline | Capture events, queues | Every capture traceable; no silent diagnostic loss |
+| P12 Optimization | ONNX/TensorRT, benchmarks | Targets met without unacceptable recall/segmentation drop |
+| P13 Application | Dashboard, reports | Non-developer can run a session end-to-end |
+| P14 Integration | E2E validation | No open Critical/High issues in data integrity/safety/traceability |
+| P15 Field pilot | External validation | Sample size & conditions explicitly stated; no overgeneralization |
+| P16 Release | Docs, handover | Third party reproduces a documented result unaided |
+
+## 2. Sprint plan (2-week cadence, S01–S16, master §26)
+
+S01 charter/scope/risk → S02 dataset download/inventory → S03 labels/dedup/splits → S04 preprocessing & quality baseline → S05 ELPV classifier → S06 UCF/Benchmark segmentation → S07 PVEL-AD detector → S08 cell/module geometry → S09 geometry metrics → S10 electrical graph prototype → S11 SUPSI parsing/calibration → S12 camera adapter/mock stream → S13 real-time inference/optimization → S14 dashboard live view → S15 reports/security/integration → S16 HIL/field validation/release.
+**Power-loss calibration and field pilot may require extra sprints; they are never compressed to fit a schedule.**
+
+## 3. Milestones
+
+M0 = G0 passed (project baseline) · M1 = clean data registry (S03) · M2 = first baselines (S05–S07) · M3 = geometry + electrical prototype (S09–S11) · M4 = real-time lab demo (S12–S14) · M5 = release candidate + evidence package (S16).
+
+## 4. Risk register (top items, master §27)
+
+| Risk | Prob. | Impact | Mitigation |
+| --- | --- | --- | --- |
+| Dataset overlap / train-test leakage | High | High | Hashes, source IDs, group split, audit tooling (implemented) |
+| Incompatible class labels across datasets | High | High | Native labels + canonical ontology + versioned mappings (implemented) |
+| Extremely rare classes (PVEL-AD tail) | High | Med/High | Class-wise reporting; no general claims |
+| Camera/domain shift | High | High | External tests; camera metadata; cautious domain adaptation |
+| Thin-crack mask quality | Med/High | High | High-res patches, boundary metrics, expert review |
+| Watts-from-image-only overclaim | High | Very High | Level separation, uncertainty, NOT_ESTIMABLE states |
+| SUPSI limited to ~2 cells | High | High | Proof-of-concept framing; collect more specimens |
+| Camera procurement delay | Med | High | Mock camera + file mode first (implemented) |
+| Electrical exposure during field work | Low/Med | Catastrophic | Qualified staff, LOTO, interlocks; never software-authorized |
+| Real-time overclaim | Med | High | Precise latency definitions, end-to-end measurement |
+| Misleading user reports | Med | High | Status labels, uncertainty display, engineering review |
+
+## 5. Assumption register
+
+| ID | Assumption | Validation |
+| --- | --- | --- |
+| A-001 | Dataset URLs/availability remain stable during Phase 4+ | Re-verify at download time (registry records 2026-12-04 status) |
+| A-002 | A qualified electrical engineer will review Phase 2 outputs | **Open** — see issue tracker |
+| A-003 | Team members will be assigned to roles before P4 | **Open** |
+| A-004 | Development hardware with GPU becomes available by P5 | **Open** |
+
+## 6. Dependency register
+
+| ID | Dependency | Blocks | Status |
+| --- | --- | --- | --- |
+| DEP-001 | GitHub repository access (owner creates repo) | All pushes | **Owner action pending** |
+| DEP-002 | PVEL-AD signed request form | S07 detection work | Not started |
+| DEP-003 | Kaggle account for PVEL-S + license clarity | PVEL-S experiments | Not started |
+| DEP-004 | DuraMat/CWRU re-check | External crack/module tests | Re-check scheduled |
+| DEP-005 | Qualified EE approval | Any energized hardware work | Not started |
+| DEP-006 | Camera procurement decision | P11–P12 hardware path | Open decision OD-01 |
+
+## 7. Definition of Ready / Done (master §26.1–26.2)
+**Ready:** requirement testable; dependencies available or mocked; inputs/outputs + acceptance known; safety/license risks covered.
+**Done:** implementation complete; unit/integration tests pass with evidence; metrics/logs attached; docs updated; no secrets or unlicensed data; domain review; failure cases recorded.
+
+## 8. Open decisions (OD, from master §28) — tracked as GitHub issues
+OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical target · OD-04 field vs lab MVP · OD-05 module configuration · OD-06 excitation protocol (EE-owned) · OD-07 segmentation ontology freeze · OD-08 power target variable · OD-09 additional measured data · OD-10 frontend stack · OD-11 storage deployment · OD-12 user roles/security model · OD-13 release target.
