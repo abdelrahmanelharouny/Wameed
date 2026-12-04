@@ -1,0 +1,36 @@
+{
+  "mode": "dhash",
+  "threshold": 4,
+  "hash_size": 16,
+  "hash_bits": 256,
+  "n_images": 2624,
+  "n_pairs_within_threshold": 6,
+  "n_clusters": 2618,
+  "n_clusters_gt1": 4,
+  "n_images_in_multi_clusters": 10,
+  "singleton_clusters": 2614,
+  "clusters_gt1": [
+    [
+      "/home/z/my-project/Wameed/data/raw/elpv/images/cell0004.png",
+      "/home/z/my-project/Wameed/data/raw/elpv/images/cell1022.png",
+      "/home/z/my-project/Wameed/data/raw/elpv/images/cell1030.png",
+      "/home/z/my-project/Wameed/data/raw/elpv/images/cell1043.png"
+    ],
+    [
+      "/home/z/my-project/Wameed/data/raw/elpv/images/cell0357.png",
+      "/home/z/my-project/Wameed/data/raw/elpv/images/cell0358.png"
+    ],
+    [
+      "/home/z/my-project/Wameed/data/raw/elpv/images/cell1741.png",
+      "/home/z/my-project/Wameed/data/raw/elpv/images/cell2283.png"
+    ],
+    [
+      "/home/z/my-project/Wameed/data/raw/elpv/images/cell1745.png",
+      "/home/z/my-project/Wameed/data/raw/elpv/images/cell2287.png"
+    ]
+  ],
+  "policy_note": "Per-image hash values are intentionally not recorded (data commit policy).",
+  "threshold_sweep_note": "Sweep on this dataset (256-bit dHash): th<=4 -> 4 clusters/10 images/1 mixed-label; th=8 -> 28/67/5; th=12 -> 86/221/20; th>=16 -> mega-clusters up to 745 images with mass label mixing. Governance uses th=4 (conservative true-duplicate criterion); looser similarity groups are recorded as analysis-only, never as split groups.",
+  "governance_rule": "Only clusters from this report (256-bit dHash, Hamming <= 4) share a split group. They are treated as candidate same-physical-source images.",
+  "grouping_rule": "near-duplicate clusters share one split group (leakage rule)"
+}

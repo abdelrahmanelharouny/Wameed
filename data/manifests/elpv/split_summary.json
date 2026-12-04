@@ -1,0 +1,14 @@
+{
+  "n_samples": 2624,
+  "n_groups": 2618,
+  "split_sizes": {
+    "train": 1836,
+    "val": 395,
+    "test": 393
+  },
+  "near_dup_clusters_gt1": 4,
+  "near_dup_images_in_clusters": 10,
+  "validation_errors": [],
+  "split_manifest_sha256": "d98d2f5358626b0f3ea87bd7d98b13f763dba7f65a5df90403ce8bc66304b0d1",
+  "reproducibility": "The full split_manifest.json is deterministic from (seed=42, ratios, near-duplicate clusters, sorted sample order). Re-run scripts/data_audit/make_elpv_splits.py with the authorized local copy to regenerate it byte-identically; the sha256 here pins the exact artifact."
+}
