@@ -18,7 +18,7 @@ Reasons:
 
 ## Rules
 
-1. Only aggregate metadata (counts, class distributions, file hashes of label files) may be committed under `data/manifests/`. Never commit images, masks, or bulk hash listings of dataset images.
+1. Only aggregate metadata (counts, class distributions, file hashes of label files) may be committed under `data/manifests/`. Never commit images, masks, or bulk hash listings of dataset images. Per-image split assignment lists (e.g., the full ELPV `split_manifest.json`) stay local by the same rule; the committed `split_summary.json` pins its SHA-256 so the artifact is verifiable by re-running `scripts/data_audit/make_elpv_splits.py`.
 2. Never modify anything under `data/raw/` after download; re-derive instead.
 3. Record the provenance of every raw copy in `docs/datasets/dataset_registry.yaml`.
 4. Before deleting any raw copy, confirm the official source is still accessible or a backup exists.

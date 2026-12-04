@@ -104,7 +104,7 @@ Coverage of the 46 tests: audit (4: hashing stability, duplicate+corruption dete
  "module_type_distribution": {"mono": 1074, "poly": 1550}}
 ```
 
-**Known limitations:** no ML runtime yet (by design, D-010); non-ELPV loaders are documented stubs; near-duplicate (perceptual) detection designed but not yet executed on any dataset (needs Pillow/numpy image embeddings — Phase 4); registry access statuses are point-in-time (2026-12-04) and must be re-verified at download; master reference v1.0 itself is not committed to git (token/size via API push; D-001) — abstract index provided instead.
+**Known limitations:** no ML runtime yet (by design, D-010); non-ELPV loaders were stubs at this stage (SUPSI loader completed during foundation closeout); near-duplicate (perceptual) detection designed at this stage, executed during foundation closeout; registry access statuses are point-in-time (2026-12-04) and must be re-verified at download; master reference v1.0 itself is not committed to git (token/size via API push; D-001) — abstract index provided instead.
 
 ## F. Phase-by-Phase Acceptance
 
@@ -117,10 +117,10 @@ Coverage of the 46 tests: audit (4: hashing stability, duplicate+corruption dete
 
 **Implemented but awaiting external validation:** safety assessment (EE), PVEL-AD license, DuraMat manual check, CWRU availability re-check, role assignments.
 **Blocked by external dependency:** PVEL-AD download (license), PVEL-S license clarity, CWRU files, camera procurement.
-**Not started (correctly):** Phases 4+ (model training explicitly forbidden by this assignment).
+**Not started (correctly at this stage):** Phases 4+ at the time of this report — Phase 4 was subsequently implemented on the `phase4` branch (see `reports/phase4_acceptance_report.md`).
 
 ## G. Handover notes for Phase 4+ readiness
-1. Push this repository once it exists on GitHub (DEP-001) — all artifacts are push-ready.
-2. Download SUPSI next (open, CC BY 4.0, has electrical measurements) → implement `supsi` loader → Phase 10 critical path.
+1. Push this repository once it exists on GitHub (DEP-001) — all artifacts are push-ready. **Done 2026-12-04.**
+2. Download SUPSI next (open, CC BY 4.0, has electrical measurements) → implement `supsi` loader → Phase 10 critical path. **Done during foundation closeout.**
 3. UCF clone → confirm native label strings → promote mapping → Phase 7 baseline.
 4. Freeze `Ontology v1.0.0` before any annotation work begins (OD-07).
