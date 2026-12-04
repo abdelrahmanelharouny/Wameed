@@ -1,0 +1,39 @@
+{
+  "experiment": "denoise_preservation",
+  "date": "2026-12-04",
+  "n_images": 24,
+  "seed": 7,
+  "method": "synthetic 1-px cracks; metrics = crack_preservation (contrast ratio, dark-pixel retention)",
+  "verdict_policy": {
+    "PRESERVING": [0.85, 0.8],
+    "DEGRADING": [0.5, 0.5],
+    "ERASING": "below"
+  },
+  "results": {
+    "gaussian_blur": {"n_runs": 24, "contrast_ratio_mean": 0.3912, "contrast_ratio_min": 0.3552, "retention_mean": 0.8773, "retention_min": 0.8092, "verdicts": {"PRESERVING": 0, "DEGRADING": 0, "ERASING": 24}, "overall_verdict": "ERASING"},
+    "gaussian_blur_k5": {"n_runs": 24, "contrast_ratio_mean": 0.2852, "contrast_ratio_min": 0.2507, "retention_mean": 0.7687, "retention_min": 0.7059, "verdicts": {"PRESERVING": 0, "DEGRADING": 0, "ERASING": 24}, "overall_verdict": "ERASING"},
+    "median_blur": {"n_runs": 24, "contrast_ratio_mean": 0.0195, "contrast_ratio_min": 0.0007, "retention_mean": 0.0984, "retention_min": 0.0385, "verdicts": {"PRESERVING": 0, "DEGRADING": 0, "ERASING": 24}, "overall_verdict": "ERASING"},
+    "median_blur_k5": {"n_runs": 24, "contrast_ratio_mean": 0.0109, "contrast_ratio_min": 0.0, "retention_mean": 0.0404, "retention_min": 0.0132, "verdicts": {"PRESERVING": 0, "DEGRADING": 0, "ERASING": 24}, "overall_verdict": "ERASING"},
+    "bilateral": {"n_runs": 24, "contrast_ratio_mean": 0.9947, "contrast_ratio_min": 0.9941, "retention_mean": 1.0, "retention_min": 1.0, "verdicts": {"PRESERVING": 24, "DEGRADING": 0, "ERASING": 0}, "overall_verdict": "PRESERVING"},
+    "fast_nlm": {"n_runs": 24, "contrast_ratio_mean": 0.9965, "contrast_ratio_min": 0.9952, "retention_mean": 1.0, "retention_min": 1.0, "verdicts": {"PRESERVING": 24, "DEGRADING": 0, "ERASING": 0}, "overall_verdict": "PRESERVING"},
+    "clahe": {"n_runs": 24, "contrast_ratio_mean": 1.0216, "contrast_ratio_min": 1.014, "retention_mean": 1.0, "retention_min": 1.0, "verdicts": {"PRESERVING": 24, "DEGRADING": 0, "ERASING": 0}, "overall_verdict": "PRESERVING"},
+    "clahe_strong": {"n_runs": 24, "contrast_ratio_mean": 1.0365, "contrast_ratio_min": 1.0144, "retention_mean": 1.0, "retention_min": 1.0, "verdicts": {"PRESERVING": 24, "DEGRADING": 0, "ERASING": 0}, "overall_verdict": "PRESERVING"},
+    "unsharp_mask": {"n_runs": 24, "contrast_ratio_mean": 1.355, "contrast_ratio_min": 1.3391, "retention_mean": 1.0, "retention_min": 1.0, "verdicts": {"PRESERVING": 24, "DEGRADING": 0, "ERASING": 0}, "overall_verdict": "PRESERVING"},
+    "clip_percentiles": {"n_runs": 24, "contrast_ratio_mean": 0.4158, "contrast_ratio_min": 0.3535, "retention_mean": 0.1377, "retention_min": 0.0, "verdicts": {"PRESERVING": 0, "DEGRADING": 0, "ERASING": 24}, "overall_verdict": "ERASING"},
+    "normalize_minmax": {"n_runs": 24, "contrast_ratio_mean": 1.4979, "contrast_ratio_min": 1.4979, "retention_mean": 1.0, "retention_min": 1.0, "verdicts": {"PRESERVING": 24, "DEGRADING": 0, "ERASING": 0}, "overall_verdict": "PRESERVING"}
+  },
+  "ranking": [
+    "normalize_minmax",
+    "unsharp_mask",
+    "clahe_strong",
+    "clahe",
+    "fast_nlm",
+    "bilateral",
+    "clip_percentiles",
+    "gaussian_blur",
+    "gaussian_blur_k5",
+    "median_blur",
+    "median_blur_k5"
+  ],
+  "honesty_note": "Synthetic cracks are idealized (1-px, high contrast). Real micro-cracks are weaker; verdicts transfer only as relative ordering, not absolute thresholds."
+}

@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-04",
+  "honesty_note": "All numbers are stored-file processing on the declared corpora. They do NOT establish real-time capture rates; T_capture/T_ingest belong to Phases 11-12 (NFR-003).",
+  "elpv_300px": {
+    "config": "configs/imaging/elpv.yaml",
+    "images_processed": 60,
+    "end_to_end": {"n": 60, "mean_ms": 25.33, "p50_ms": 24.8, "p95_ms": 26.86, "min_ms": 24.34, "max_ms": 40.34},
+    "per_stage_p50_ms": {"quality": 3.02, "features": 21.73}
+  },
+  "supsi_3mp_el": {
+    "config": "configs/imaging/supsi.yaml",
+    "images_processed": 8,
+    "end_to_end": {"n": 8, "mean_ms": 2042.47, "p50_ms": 1995.89, "p95_ms": 2183.35, "min_ms": 1929.45, "max_ms": 2191.05},
+    "per_stage_p50_ms": {"quality": 252.73, "features": 1732.76}
+  },
+  "synthetic_module_2x3": {
+    "config": "configs/imaging/mock_module.yaml",
+    "images_processed": 20,
+    "end_to_end": {"n": 20, "mean_ms": 244.9, "p50_ms": 243.33, "p95_ms": 264.18, "min_ms": 236.71, "max_ms": 269.26},
+    "peak_memory_mb": {"mean": 14.5, "p95": 14.5, "max": 14.5},
+    "note": "synthetic 882x622 module; stored-array processing only — no camera acquisition claim"
+  }
+}
