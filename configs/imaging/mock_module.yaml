@@ -1,0 +1,26 @@
+# Imaging pipeline — synthetic/mock full-module images (Phase 4 geometry path)
+# Exercises Stage 2: boundary -> homography -> grid -> structures -> cell features.
+# Used with synthetic fixtures and MockCamera frames; real module data awaits
+# CWRU availability (registry) or Wameed field captures (L7).
+pipeline:
+  mode: full_module
+  stages: [validate, quality, rectify, grid, structures, cell_features]
+params:
+  quality:
+    threshold_source: "configs/imaging/quality_thresholds.yaml (placeholder defaults)"
+  grid:
+    expected_rows: 2
+    expected_cols: 3
+    min_cell_size_px: 60
+    rectified_size: [900, 600]
+  structures:
+    interior_margin_frac: 0.06
+    min_busbar_width_px: null     # null = data-driven largest-gap width split (D-013)
+    tophat_kernel_px: 11
+  enhance:
+    ops: []
+  features:
+    hog_orientations: 9
+    hog_pixels_per_cell: [16, 16]
+    lbp_p: 8
+    lbp_r: 1.0

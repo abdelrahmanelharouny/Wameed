@@ -1,0 +1,17 @@
+# Imaging pipeline — SUPSI EL images (cell-level, pre-rectified ~2970x2560)
+# Master §12.3 rule: pre-rectified cell images are NEVER re-rectified.
+pipeline:
+  mode: cell_level
+  stages: [validate, quality, features]
+params:
+  quality:
+    threshold_source: "configs/imaging/quality_thresholds.yaml (placeholder defaults)"
+  features:
+    hog_orientations: 9
+    hog_pixels_per_cell: [32, 32]
+    hog_cells_per_block: [2, 2]
+    lbp_p: 8
+    lbp_r: 1.0
+  enhance:
+    ops: []
+  grid: {}
