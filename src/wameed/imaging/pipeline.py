@@ -25,7 +25,7 @@ from .enhance import apply_op, crack_preservation
 from .features import extract_features
 from .geometry import detect_module_boundary, rectify
 from .grid import detect_cell_grid, extract_cells
-from .io import ImageValidationError, ValidatedImage, to_grayscale_u8
+from .io import ImageValidationError, ValidatedImage, load_image, to_grayscale_u8
 from .quality import assess_quality
 from .report import ProcessingReport, StageRecord, timed_stage
 from .structures import detect_metallization
