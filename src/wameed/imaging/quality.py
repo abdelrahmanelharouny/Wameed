@@ -17,6 +17,39 @@ engineering placeholders chosen to be visibly sane on the two authorized
 corpora; they MUST be re-calibrated from a reference capture set of the actual
 camera profile before production use (decision D-012). Every report records
 ``threshold_source`` so an auditor can see which values were used.
+
+Phase 4.1 review (Workstream 3.4) — metric interpretations and their limits,
+recorded so downstream users cannot over-read the numbers:
+
+- ``saturation_ratio`` / ``underexposure_ratio``: evaluated on the canonical
+  u8 conversion (``bit_depth_basis`` records this). For uint16 sources the
+  conversion policy (D-015) decides where 65535 maps; saturation of the
+  NATIVE signal is separately preserved as ``native_at_white_level_pixels``
+  in the grayscale-conversion record — the two must not be conflated.
+- ``blur_score_laplacian_var``: a focus proxy, NOT a sharpness ground truth;
+  it is exposure- and texture-dependent (a genuinely sharp cell with faint
+  metallization scores lower than a bright blurry one). Defensible as a
+  RELATIVE gate per camera profile, not as an absolute cross-camera number.
+- ``snr_proxy``: signal range over a robust high-pass noise estimate. LIMITS
+  for EL: the Laplacian high-pass conflates sensor noise with real EL texture
+  (grain, busbar edges), so the value UNDERESTIMATES SNR on textured cells;
+  it is usable as a trend/gate metric per profile, not as a physical SNR in
+  electrons. A calibrated alternative (flat-dark pairs, photon-transfer) needs
+  camera calibration metadata (D-012/D-019) and is out of scope here.
+- ``ambient_border_ring_mean``: a dark-field proxy — a bright outer ring is
+  consistent with ambient leakage, but a module whose cells REACH the frame
+  edge produces the same signal without any leakage. Reliable only when the
+  capture framing guarantees a dark border (acquisition protocol, Phase 3
+  doc) and after per-camera calibration; treated as WARN evidence only.
+- Exposure thresholds across bit depths: thresholds are u8-scale by
+  convention and applied to the canonical u8 conversion. Because that
+  conversion is deterministic and image-INDEPENDENT (D-015), the thresholds
+  behave consistently for any native bit depth; the native saturation truth
+  stays in the conversion record.
+- Camera-specific calibration metadata: NOT invented here. The gate ships
+  placeholders (D-012) and every verdict carries ``threshold_source``; a
+  camera profile (black/white levels, gain, exposure) becomes mandatory
+  before production thresholds exist (see decision log D-019).
 """
 from __future__ import annotations
 
@@ -41,6 +74,10 @@ DEFAULT_THRESHOLDS: dict[str, Any] = {
 }
 THRESHOLD_SOURCE_PLACEHOLDER = "placeholder_defaults_v0 (re-calibrate from reference capture set)"
 
+# Recorded interpretation basis for every verdict (Workstream 3.4 review).
+BIT_DEPTH_BASIS = "u8_canonical_conversion (D-015 fixed-range; native saturation " \
+                  "counts live in the grayscale_conversion record)"
+
 
 @dataclass
 class QualityReport:
@@ -51,6 +88,7 @@ class QualityReport:
     threshold_source: str = THRESHOLD_SOURCE_PLACEHOLDER
     duration_ms: float | None = None
     grid_detectability: str | None = None   # "not_assessed" for cell-level images
+    bit_depth_basis: str = BIT_DEPTH_BASIS  # Phase 4.1: which representation the metrics read
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -96,7 +134,10 @@ def _border_ring_mean(img: np.ndarray, fraction: float) -> float:
     h, w = img.shape[:2]
     k = max(1, int(round(fraction * min(h, w))))
     mask = np.zeros((h, w), dtype=bool)
-    mask[:k, :] = True; mask[-k:, :] = True; mask[:, :k] = True; mask[:, -k:] = True
+    mask[:k, :] = True
+    mask[-k:, :] = True
+    mask[:, :k] = True
+    mask[:, -k:] = True
     return float(img[mask].mean())
 
 
