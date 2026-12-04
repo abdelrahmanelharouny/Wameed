@@ -1,0 +1,25 @@
+{
+  "dataset_id": "elpv",
+  "root": "/home/z/my-project/Wameed/data/raw/elpv",
+  "labels_csv_sha256": "0abe6fe7700aea571717d7d7dfec005a47c6207b4cde26a4556b6807a115483d",
+  "n_samples": 2624,
+  "defect_probability_distribution": {
+    "0.0": 1508,
+    "0.3333333333333333": 295,
+    "0.6666666666666666": 106,
+    "1.0": 715
+  },
+  "module_type_distribution": {
+    "mono": 1074,
+    "poly": 1550
+  },
+  "unexpected_probability_values": [
+    0.3333333333333333,
+    0.6666666666666666
+  ],
+  "native_label_semantics": {
+    "defect_probability": "cell-level defect severity proxy (0/0.33/0.67/1.0)",
+    "module_type": "mono|poly"
+  },
+  "canonical_task_note": "ELPV provides cell-level severity only; no defect-type classes. Do not map probabilities to Layer B physical defect classes."
+}

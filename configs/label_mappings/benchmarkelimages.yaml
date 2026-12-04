@@ -1,0 +1,12 @@
+dataset_id: benchmarkelimages
+mapping_version: 0.0.0
+ontology_version: 1.0.0
+notes: >
+  PENDING NATIVE AUDIT. The official README (verified 2026-12-04) documents
+  dataset_20211104 with 24 classes (12 intrinsic + 12 extrinsic) and a
+  ListOfClassesAndColorCodes.csv per dataset directory. Native class names
+  and color indices must be enumerated from the actual files after download
+  before any mapping is written. Deliberately EMPTY entries: writing mappings
+  from memory would violate DATA-005 (preserve native labels) and the
+  no-invention rule.
+entries: []

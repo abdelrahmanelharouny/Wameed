@@ -1,0 +1,29 @@
+{
+  "root": "/home/z/my-project/Wameed/data/raw/elpv",
+  "n_files": 2625,
+  "n_images": 2624,
+  "n_corrupt_images": 0,
+  "corrupt_images": [],
+  "total_bytes": 90374757,
+  "extensions": {
+    ".png": 2624,
+    ".csv": 1
+  },
+  "image_dimensions": {
+    "300x300": 2624
+  },
+  "image_bit_depths": {
+    "8": 2624
+  },
+  "image_modes": {
+    "L": 2624
+  },
+  "image_formats": {
+    "PNG": 2624
+  },
+  "exact_duplicate_groups": {},
+  "n_exact_duplicate_files": 0,
+  "metadata_file_hashes": {
+    "labels.csv": "0abe6fe7700aea571717d7d7dfec005a47c6207b4cde26a4556b6807a115483d"
+  }
+}

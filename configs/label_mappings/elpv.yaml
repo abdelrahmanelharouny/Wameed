@@ -1,0 +1,21 @@
+dataset_id: elpv
+mapping_version: 0.1.0
+ontology_version: 1.0.0
+notes: >
+  ELPV has NO defect-type classes. Its native annotation is a cell-level
+  defect probability (severity proxy) plus module type (mono/poly). It is
+  therefore mapped as attributes, not classes. ELPV must not be used to claim
+  Layer B defect-type ground truth, and must not be combined with datasets
+  that provide masks for the same images (Solar-Cell-Segmentation-Dataset)
+  without strict split governance.
+entries:
+  - native_label: defect_probability
+    kind: attribute
+    canonical_id: null
+    status: approved
+    rationale: "Cell-level severity proxy (0/0.33/0.67/1.0). Target for ordinal/regression experiments; not a class."
+  - native_label: module_type
+    kind: attribute
+    canonical_id: null
+    status: approved
+    rationale: "mono|poly attribute; useful for domain-stratified evaluation."

@@ -1,0 +1,70 @@
+dataset_id: pvel_ad
+mapping_version: 0.1.0
+ontology_version: 1.0.0
+notes: >
+  Native class names verified from the official PVEL-AD README (2026-12-04):
+  12 defect categories. Mapping is tentative pending dataset access approval
+  (signed request form) and per-class sample review. Note the README class
+  table shows an extreme long-tail (corner=9, fragment=7, scratch=5 trainval
+  boxes).
+entries:
+  - native_label: crack
+    kind: label
+    canonical_id: B01
+    status: tentative
+    rationale: "Line crack; matches B01."
+  - native_label: star_crack
+    kind: label
+    canonical_id: B02
+    status: tentative
+    rationale: "Radiating crack pattern; matches B02."
+  - native_label: finger
+    kind: label
+    canonical_id: C02
+    status: tentative
+    rationale: "PVEL-AD 'finger' denotes finger interruption defects; observed appearance class."
+  - native_label: black_core
+    kind: label
+    canonical_id: C04
+    status: tentative
+    rationale: "Direct match; appearance candidate per ontology discipline."
+  - native_label: thick_line
+    kind: label
+    canonical_id: B06
+    status: tentative
+    rationale: "Metallization printing anomaly; umbrella class B06."
+  - native_label: printing_error
+    kind: label
+    canonical_id: B06
+    status: tentative
+    rationale: "Printing anomaly; umbrella class B06."
+  - native_label: horizontal_dislocation
+    kind: label
+    canonical_id: B06
+    status: tentative
+    rationale: "Metallization misalignment; umbrella class B06 pending finer taxonomy."
+  - native_label: vertical_dislocation
+    kind: label
+    canonical_id: B06
+    status: tentative
+    rationale: "Metallization misalignment; umbrella class B06 pending finer taxonomy."
+  - native_label: short_circuit
+    kind: label
+    canonical_id: C05
+    status: tentative
+    rationale: "Short-circuit appearance candidate; requires electrical confirmation for stronger claims."
+  - native_label: corner
+    kind: label
+    canonical_id: B03
+    status: tentative
+    rationale: "Corner damage; matches fragment/corner damage class."
+  - native_label: fragment
+    kind: label
+    canonical_id: B03
+    status: tentative
+    rationale: "Detached fragment; matches B03."
+  - native_label: scratch
+    kind: label
+    canonical_id: B05
+    status: tentative
+    rationale: "Direct match to scratch/abrasion."

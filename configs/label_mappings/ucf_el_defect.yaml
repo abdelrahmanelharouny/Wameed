@@ -1,0 +1,29 @@
+dataset_id: ucf_el_defect
+mapping_version: 0.1.0
+ontology_version: 1.0.0
+notes: >
+  Tentative mapping based on defect families documented in the official README
+  and the Fioresi et al. 2022 paper (cracks, contact defects, interconnect
+  issues, corrosion). Exact native label strings in annotations.csv must be
+  confirmed during dataset access/audit before promotion to 'approved'.
+entries:
+  - native_label: crack
+    kind: label
+    canonical_id: B01
+    status: tentative
+    rationale: "Paper-defect family 'cracks' matches Layer B crack definition."
+  - native_label: contact_defect
+    kind: label
+    canonical_id: B06
+    status: tentative
+    rationale: "Contact defect is a metallization/contact anomaly; umbrella class B06 pending finer taxonomy."
+  - native_label: interconnect_issue
+    kind: label
+    canonical_id: C03
+    status: tentative
+    rationale: "Interconnect interruption is an electrical-appearance class; observed appearance of discontinuity."
+  - native_label: corrosion
+    kind: label
+    canonical_id: B04
+    status: tentative
+    rationale: "Direct match to corrosion definition."

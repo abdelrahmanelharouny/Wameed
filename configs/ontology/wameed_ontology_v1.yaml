@@ -1,0 +1,113 @@
+ontology: wameed_canonical_defect_ontology
+version: 1.0.0
+provenance: "Derived from master reference Section 11.2 (Canonical Defect Ontology). Layer C classes are appearance candidates unless tagged inferred."
+discipline_rules:
+  - "Observed vs inferred distinction is mandatory: image analysis asserts observed classes only."
+  - "C06 is INFERRED: it must be supported by topology analysis and/or measurement, never by pixels alone."
+  - "A dark region is C01 (candidate) until electrical impact is validated; do not relabel to C06 automatically."
+  - "Busbars/fingers (A02/A03) are never defect pixels in area metrics."
+layers:
+  A:
+    name: cell_structure
+    classes:
+      - id: A01
+        name: cell_boundary
+        observed_or_inferred: observed
+        annotation_types: [polygon, mask]
+        definition: "Outline of the solar cell as cut/extracted; used to define the ROI."
+        notes: "ROI basis for all area ratios; exclude frame and background."
+      - id: A02
+        name: busbar
+        observed_or_inferred: observed
+        annotation_types: [mask, polygon]
+        definition: "Main current-collection metallization path on the cell."
+        notes: "Excluded from defect-area metrics; relevant for connectivity graph."
+      - id: A03
+        name: finger
+        observed_or_inferred: observed
+        annotation_types: [mask, polygon]
+        definition: "Fine grid line conducting current to the busbar."
+        notes: "Thin structure; annotation quality is critical for interruption detection."
+      - id: A04
+        name: interconnect_solder_region
+        observed_or_inferred: observed
+        annotation_types: [mask, region_flag]
+        definition: "Solder/interconnect attachment region (cell-to-cell in modules)."
+      - id: A05
+        name: active_silicon_area
+        observed_or_inferred: observed
+        annotation_types: [mask, polygon]
+        definition: "Cell area contributing to emission, i.e., ROI minus metallization."
+        notes: "Denominator for inactive_area_ratio (master §14.2)."
+  B:
+    name: physical_defects
+    classes:
+      - id: B01
+        name: crack
+        observed_or_inferred: observed
+        annotation_types: [mask, polygon]
+        definition: "Visible crack/micro-crack line in the wafer."
+        notes: "Thin-structure; record geometry separately from presence."
+      - id: B02
+        name: star_crack
+        observed_or_inferred: observed
+        annotation_types: [mask, polygon]
+        definition: "Crack pattern radiating from a point."
+      - id: B03
+        name: fragment_corner_damage
+        observed_or_inferred: observed
+        annotation_types: [mask, polygon]
+        definition: "Missing/detached wafer piece or corner damage."
+      - id: B04
+        name: corrosion
+        observed_or_inferred: observed
+        annotation_types: [mask, polygon]
+        definition: "Material degradation visible as irregular emission/morphology."
+        notes: "Distinguish from optical artifacts; may need additional evidence."
+      - id: B05
+        name: scratch_abrasion
+        observed_or_inferred: observed
+        annotation_types: [mask, polygon]
+        definition: "Mechanical surface damage line/area distinct from crack network."
+      - id: B06
+        name: printing_contact_anomaly
+        observed_or_inferred: observed
+        annotation_types: [mask, polygon]
+        definition: "Metallization printing or contact irregularity (thick line, misprint, dislocation)."
+        notes: "Umbrella class for printing-process anomalies pending finer taxonomy."
+  C:
+    name: electrical_appearance_inferred_impact
+    classes:
+      - id: C01
+        name: dark_inactive_candidate
+        observed_or_inferred: observed
+        annotation_types: [mask]
+        definition: "Low-emission region candidate relative to a defined inactive-area criterion."
+        notes: "CANDIDATE only. Never report as electrically inactive without criterion + validation."
+      - id: C02
+        name: finger_interruption
+        observed_or_inferred: observed
+        annotation_types: [mask, polygon]
+        definition: "Visible interruption of a finger path."
+      - id: C03
+        name: interconnect_interruption
+        observed_or_inferred: observed
+        annotation_types: [mask, region_flag]
+        definition: "Visible interruption/discontinuity of an interconnect path."
+      - id: C04
+        name: black_core
+        observed_or_inferred: observed
+        annotation_types: [mask]
+        definition: "Dark core region appearance; must be separated from exposure/optical artifacts."
+      - id: C05
+        name: short_circuit_appearance_candidate
+        observed_or_inferred: observed
+        annotation_types: [region_flag]
+        definition: "Appearance suggesting a short-circuit condition (e.g., locally bright/recombination pattern)."
+        notes: "CANDIDATE only; confirmation requires electrical evidence."
+      - id: C06
+        name: electrically_disconnected_component
+        observed_or_inferred: inferred
+        annotation_types: [region_flag]
+        definition: "Region concluded to be electrically disconnected from collection paths."
+        notes: "INFERRED state: requires connectivity analysis and/or measurement; never asserted from pixels alone."
