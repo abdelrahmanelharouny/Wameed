@@ -5,7 +5,7 @@ Format: ID · date · context · options · decision · consequences · evidence
 ## D-001 · 2026-12-04 · Repository hosting
 **Context:** Assignment requires a GitHub repo named `Wameed`. The GitHub plugin's authorization does not include `repo creation` (403 on POST /user/repos).
 **Options:** (a) block all work until user creates repo; (b) proceed fully locally, push when repo exists.
-**Decision:** (b). All artifacts built and tested locally in `/home/z/my-project/Wameed`; pushes execute as soon as the owner creates the repo.
+**Decision:** (b). All artifacts built and tested locally; pushes execute as soon as the owner creates the repo.
 **Consequences:** zero blocking; DEP-001 remains open for the push step.
 **Evidence:** plugin error `403 Resource not accessible by integration` (2026-12-04). **Status:** Active.
 
@@ -57,3 +57,20 @@ Format: ID · date · context · options · decision · consequences · evidence
 
 ## D-010 · 2026-12-04 · Phase 0–3 implementation boundary
 **Decision:** implement audit/loaders/registry/splits/ontology/mapping/camera abstraction + tests; explicitly NOT implement preprocessing/quality gates (P4), models (P5+), API/dashboard (P13). Stub modules document the boundary. **Status:** Active.
+
+## D-011 · 2026-12-04 · Phase 4 CV dependencies
+**Context:** Phase 4 needs numpy/opencv/scikit-image; D-006 kept the core minimal.
+**Decision:** add an `imaging` extra (`numpy`, `opencv-python-headless`, `scikit-image`); core deps stay Pillow+PyYAML. headless cv2 avoids GUI/ffmpeg baggage on servers/CI.
+**Consequences:** `pip install -e ".[imaging]"` required for Phase 4 modules; CI installs the extra. **Status:** Active.
+
+## D-012 · 2026-12-04 · Quality-gate thresholds ship as documented placeholders
+**Context:** master §8.3 forbids arbitrary thresholds ("لا توضع thresholds عشوائية") — they must come from a calibration capture set of the real camera profile, which does not exist yet (no camera, DEP-006).
+**Options:** (a) invent "production-looking" thresholds; (b) ship visibly-marked placeholder defaults + `threshold_source` recorded in every report, calibrated later.
+**Decision:** (b). Defaults chosen only to be sane on the two authorized corpora; every report records which threshold set was used; recalibration is a tracked dependency.
+**Consequences:** gate verdicts are usable for triage, NOT for production claims; honesty preserved. **Status:** Active.
+
+## D-013 · 2026-12-04 · Metallization detection method: top-hat + components, not projection
+**Context:** column-projection finger detection smears tilted lines (a 1-px finger at ~2° across a 300-px cell spreads over ~10 columns → invisible); a top-hat kernel smaller than the busbar width only responds to structure edges.
+**Options:** (a) Hough deskew + projection; (b) white top-hat (kernel > busbar width) + connected components + width classification.
+**Decision:** (b), with a data-driven width split (largest gap in the width distribution of tall components) because perspective warps inflate thin-line widths by scale-dependent factors; the chosen threshold is recorded in every result.
+**Evidence:** synthetic tests — projection detected 0/14 tilted fingers; components detect 13–14 and busbar count exactly 3 on all 6 warped cells. **Status:** Active.
