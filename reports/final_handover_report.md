@@ -11,7 +11,7 @@
 - **Delivered in this engagement:**
   1. **Phase 0–3 foundation** — bootstrap, data layer, baseline pipeline, governance scaffolding — pushed to `main` (`9890a38`) and closed out (`reports/phase0-3_execution_report.md`).
   2. **Phase 4 full implementation** — stages 0–7 of `docs/imaging/pipeline_spec.md` (Image Quality & Classical CV baseline) — 9 logical commits on `phase4`, 18/18 deliverables complete (`reports/phase4_acceptance_report.md` §A).
-  3. **Review-workflow artifacts** — complete REVIEW-ONLY PR body preserved in-repo at `reports/phase4_pr_description.md` (commit `25ad5b0`) after automated PR creation failed; and this handover report.
+  3. **Review-workflow artifacts** — complete REVIEW-ONLY PR body preserved in-repo at `reports/phase4_pr_description.md` (commit `25ad5b0`) after automated PR creation failed; and this handover report (`0a51eff`).
 - **Intentionally out of scope:** model training (starts Phase 5); any power-loss numbers (gated by FR-013 / ML-010); real-time/capture performance (Phase 11–12, NFR-003).
 - **Final status:** Complete — with one tooling blocker (PR creation) resolved by a documented, in-repo fallback (§E).
 
@@ -20,7 +20,7 @@
 | Ref | Head commit | Contents | Verification status |
 | --- | --- | --- | --- |
 | `main` | `9890a38` | bootstrap + Phase 0–3 + closeout | verified twice by independent checks |
-| `phase4` | `25ad5b0` | 9 Phase 4 logical commits + PR-description preservation commit | `9890a38`→`88153ee` range verified twice; `25ad5b0` verified after push (commit listing + file content round-trip) |
+| `phase4` | docs after `88153ee`: `25ad5b0`, `0a51eff` | 9 Phase 4 logical commits through `88153ee`, then review-workflow doc commits `25ad5b0` (PR-description preservation) and `0a51eff` (this report); head advances with review-feedback appends per G2 | `9890a38`→`88153ee` range verified twice by independent checks; `25ad5b0` and `0a51eff` verified after push (commit listing + file content round-trip) |
 
 Phase 4 commit map:
 
@@ -36,6 +36,7 @@ Phase 4 commit map:
 | `4748449` | fix: `load_image` import |
 | `88153ee` | `data/README.md` data policy |
 | `25ad5b0` | docs: preserve full PR description (post-PR-blocker fallback) |
+| `0a51eff` | docs: this handover report (A–F) |
 
 **Pull-request status — honest record:** the review PR was **never created**. Four `create_pull_request` attempts (full body + reviewer; short placeholder-body retry; full body without reviewer; short-body-first strategy) each returned success markers but did not persist on the remote — `list_pull_requests (state=all)` returned an empty list after every attempt, closed PRs included. The local `gh` CLI is unavailable in this environment, so no local fallback path exists. Fallback executed: the full PR body is preserved in-repo on `phase4` for manual creation (steps in §F).
 
