@@ -1,0 +1,49 @@
+{
+  "dataset_id": "supsi_pv_el_hdr_bw",
+  "root": "/home/z/my-project/Wameed/data/raw/supsi/PV_EL_HDR_BW_Test_DB",
+  "measurement_csv": "data/ELPV_DATA_SMALL.CSV",
+  "measurement_csv_sha256": "012fff5737824b8c5e4fef8ff66f96922dc72120522d1d2a52b3ecc4399f8ab5",
+  "n_sets": 84,
+  "sets_per_cell": {
+    "0.1": 38,
+    "0.2": 46
+  },
+  "degradation_level_distribution": {
+    "Catastrophic": 5,
+    "critical": 17,
+    "high": 2,
+    "light": 8,
+    "low": 2,
+    "medium": 2,
+    "minor": 16,
+    "moderate": 8,
+    "none": 2,
+    "severe": 22
+  },
+  "power_output_loss_pct_protocol_stats": {
+    "min": 0.0,
+    "max": 100.0,
+    "mean": 30.265
+  },
+  "p_alo_light_mw_stats": {
+    "min": 0.0,
+    "max": 209.72,
+    "mean": 136.903
+  },
+  "distinct_V_EL_values": [
+    6.8,
+    7.1,
+    7.27,
+    8.0,
+    8.7,
+    9.3,
+    9.7
+  ],
+  "missing_sibling_images": {
+    "bw": 0,
+    "hdr": 0
+  },
+  "physical_specimen_warning": "84 sequential damage states on TWO physical cells (0.1, 0.2) - never treat as independent samples (relationship rule L5).",
+  "power_label_semantics": "P_alo_light and Power_output_loss [%] [V*I] are measured under the dataset's own halogen-lamp protocol; valid only within that protocol. Wameed treats them as calibration-transfer targets (Phase 10), never as a general power-loss benchmark.",
+  "archive_zip_sha256": "b24ce7811318d6776fa4b780fb787bc96685ec203108b4dc11f39f6d95ab7427"
+}

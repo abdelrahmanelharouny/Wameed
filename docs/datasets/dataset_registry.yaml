@@ -1,7 +1,7 @@
 # Wameed Dataset Registry — authoritative machine-readable record (DATA-001)
 # Verification date: 2026-12-04. Evidence = what was actually checked, not what
 # secondary summaries claim. Statuses follow wameed.data.registry enums.
-version: "2026-12-04.1"
+version: "2026-12-04.2"
 datasets:
   - id: elpv
     name: ELPV (ZAE Bayern) — defective solar cell EL benchmark
@@ -112,7 +112,7 @@ datasets:
     source_url: "https://data.mendeley.com/datasets/pxyzzkbs4b/1"
     license_status: open_commercial_ok
     access_status: open_download
-    download_status: not_downloaded
+    download_status: downloaded_locally
     role_in_wameed: "Power-loss calibration proof-of-concept; visual-to-electrical transfer study"
     native_annotation_format: "Images + CSV/TXT metadata with electrical measurements (V, I, P) and damage descriptions"
     derived_from: []
@@ -122,11 +122,22 @@ datasets:
       252 images = 84 experimental 3-image sets (EL, BW, HDR); CSV/TXT files
       with voltage/current/power output measurements; single cell type DAUERHAFT
       AP130X150MM (130x150 mm, 4.5 Wp), polycrystalline; 80 h experiments over
-      60 days; data provided 'as-is'.
+      60 days; data provided 'as-is'. DOWNLOADED 2026-12-04 via the official
+      Mendeley 'download all' zip (SHA-256
+      b24ce7811318d6776fa4b780fb787bc96685ec203108b4dc11f39f6d95ab7427,
+      1,374,422,303 bytes) and audited with wameed.data.audit + the SUPSI
+      adapter: 252 images, 0 corrupt, 0 exact duplicates; 84 measurement sets
+      (cell 0.1: 38, cell 0.2: 46); every set has EL+BW+HDR siblings on disk;
+      degradation levels span none->Catastrophic; protocol power loss
+      0-100 pct (mean 30.3); V_EL in {6.8, 7.1, 7.27, 8.0, 8.7, 9.3, 9.7} V;
+      measurement CSV SHA-256 012fff5737824b8c5e4fef8ff66f96922dc72120522d1d2
+      a52b3ecc4399f8ab5. Loader wameed.data.loaders.supsi integration-tested
+      against the real files (see reports/supsi_audit_summary.md).
     limitations:
       - "Very few physical cells (progressive damage states on the same cell(s)); NOT independent samples."
       - "Sequential damage states must never be treated as a population benchmark."
       - "Power values are 'measured output power under the dataset protocol' unless files prove MPP measurement."
+      - "Degradation_level strings are inconsistently cased in the source CSV (e.g., 'Catastrophic' vs 'critical'); preserved verbatim per DATA-005 — normalize only at analysis time."
   - id: duramat_crack_benchmark
     name: NREL/DuraMat crack segmentation benchmark
     source_url: "https://datahub.duramat.org/dataset/crack-segmentation"
