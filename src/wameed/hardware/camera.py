@@ -1,0 +1,237 @@
+"""Camera acquisition abstraction (Phase 2 software-side implementation).
+
+Implements the Mock-First strategy (decision D-004): all Wameed software is
+built against the ``CameraAdapter`` interface so that no real camera is
+required for early development and CI. Real vendor adapters (GenICam/USB3
+Vision/GigE Vision SDKs) plug in later behind the same interface.
+
+Safety note: this abstraction intentionally exposes NO electrical control.
+Excitation supply control is a separate, safety-gated subsystem and must never
+be reachable through camera code (SAF-002).
+"""
+
+from __future__ import annotations
+
+import uuid
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from enum import Enum
+from pathlib import Path
+from typing import Callable
+
+from PIL import Image
+
+
+class CameraError(RuntimeError):
+    """Base error for acquisition failures."""
+
+
+class CameraDisconnected(CameraError):
+    pass
+
+
+class SourceExhausted(CameraError):
+    """File input stream has no more images."""
+
+
+class CameraState(Enum):
+    DISCONNECTED = "disconnected"
+    CONNECTED = "connected"
+    ERROR = "error"
+
+
+@dataclass
+class FrameMetadata:
+    source_id: str
+    capture_id: str
+    timestamp_utc: str
+    width: int
+    height: int
+    pixel_format: str
+    bit_depth: int
+    exposure_ms: float | None = None
+    gain: float | None = None
+    native_path: str | None = None   # set for file-based sources
+    extra: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return {
+            "source_id": self.source_id,
+            "capture_id": self.capture_id,
+            "timestamp_utc": self.timestamp_utc,
+            "width": self.width,
+            "height": self.height,
+            "pixel_format": self.pixel_format,
+            "bit_depth": self.bit_depth,
+            "exposure_ms": self.exposure_ms,
+            "gain": self.gain,
+            "native_path": self.native_path,
+            "extra": dict(self.extra),
+        }
+
+
+@dataclass
+class CaptureFrame:
+    image: Image.Image
+    metadata: FrameMetadata
+
+
+class CameraAdapter(ABC):
+    """Interface every acquisition source must implement."""
+
+    source_id: str = "unset"
+
+    @abstractmethod
+    def open(self) -> None: ...
+
+    @abstractmethod
+    def close(self) -> None: ...
+
+    @abstractmethod
+    def is_connected(self) -> bool: ...
+
+    @abstractmethod
+    def capture(self) -> CaptureFrame:
+        """Return one frame. Raises CameraError subclasses on failure."""
+
+
+class MockCamera(CameraAdapter):
+    """Deterministic synthetic EL-like frame generator for CI and development.
+
+    Produces grayscale frames with a horizontal busbar/finger pattern; optional
+    ``dark_region`` injects a low-emission rectangle (simulating an inactive
+    area candidate) for downstream pipeline testing.
+
+    ``fail_after`` simulates a camera disconnect: after N successful captures
+    ``capture()`` raises ``CameraDisconnected`` and the state becomes ERROR.
+    """
+
+    source_id = "mock_camera"
+
+    def __init__(self, width: int = 300, height: int = 300, seed: int | None = None,
+                 dark_region: tuple[int, int, int, int] | None = None,
+                 fail_after: int | None = None):
+        self.width = width
+        self.height = height
+        self.seed = seed
+        self.dark_region = dark_region
+        self.fail_after = fail_after
+        self._captures_done = 0
+        self._state = CameraState.DISCONNECTED
+
+    def open(self) -> None:
+        self._state = CameraState.CONNECTED
+        self._captures_done = 0
+
+    def close(self) -> None:
+        self._state = CameraState.DISCONNECTED
+
+    def is_connected(self) -> bool:
+        return self._state == CameraState.CONNECTED
+
+    def capture(self) -> CaptureFrame:
+        if not self.is_connected():
+            raise CameraDisconnected(f"{self.source_id} is not open")
+        if self.fail_after is not None and self._captures_done >= self.fail_after:
+            self._state = CameraState.ERROR
+            raise CameraDisconnected("simulated camera disconnect")
+        image = self._render()
+        self._captures_done += 1
+        meta = FrameMetadata(
+            source_id=self.source_id,
+            capture_id=str(uuid.uuid4()),
+            timestamp_utc=datetime.now(timezone.utc).isoformat(),
+            width=self.width,
+            height=self.height,
+            pixel_format="MONO8",
+            bit_depth=8,
+            exposure_ms=100.0,
+            gain=1.0,
+            extra={"synthetic": True, "capture_index": self._captures_done},
+        )
+        return CaptureFrame(image=image, metadata=meta)
+
+    def _render(self) -> Image.Image:
+        import random as _random
+
+        rng = _random.Random(self.seed)
+        pixels = bytearray()
+        base = 140
+        for y in range(self.height):
+            for x in range(self.width):
+                v = base + ((y * 7) % 3) * 6 + rng.randint(-2, 2)
+                # fingers every 40 px: bright lines; busbars every 100 px: brighter
+                if x % 100 == 50:
+                    v = 210
+                elif x % 40 == 20:
+                    v = 185
+                pixels.append(max(0, min(255, v)))
+        img = Image.frombytes("L", (self.width, self.height), bytes(pixels))
+        if self.dark_region is not None:
+            from PIL import ImageDraw
+
+            black = Image.new("L", (self.width, self.height), 0)
+            dd = ImageDraw.Draw(black)
+            dd.rectangle(self.dark_region, fill=255)
+            img = Image.composite(Image.new("L", img.size, 25), img, black)
+        return img
+
+
+class FileImageSource(CameraAdapter):
+    """Streams existing image files as captures (File / Research Mode).
+
+    Uses the official 'capture' interface so downstream code is identical for
+    file mode and camera mode. Raises ``SourceExhausted`` when list is empty.
+    """
+
+    def __init__(self, paths: list[Path | str], source_id: str = "file_input"):
+        self.paths = [Path(p) for p in paths]
+        for p in self.paths:
+            if not p.exists():
+                raise FileNotFoundError(p)
+        self.source_id = source_id
+        self._index = 0
+        self._state = CameraState.DISCONNECTED
+
+    def open(self) -> None:
+        self._state = CameraState.CONNECTED
+
+    def close(self) -> None:
+        self._state = CameraState.DISCONNECTED
+
+    def is_connected(self) -> bool:
+        return self._state == CameraState.CONNECTED
+
+    def capture(self) -> CaptureFrame:
+        if not self.is_connected():
+            raise CameraDisconnected(f"{self.source_id} is not open")
+        if self._index >= len(self.paths):
+            raise SourceExhausted("no more input images")
+        path = self.paths[self._index]
+        with Image.open(path) as img:
+            img.load()
+            image = img.copy()
+        self._index += 1
+        bit_depth = int(getattr(image, "bits", 8) or 8)
+        meta = FrameMetadata(
+            source_id=self.source_id,
+            capture_id=str(uuid.uuid4()),
+            timestamp_utc=datetime.now(timezone.utc).isoformat(),
+            width=image.width,
+            height=image.height,
+            pixel_format=image.mode,
+            bit_depth=bit_depth,
+            native_path=str(path),
+            extra={"file_index": self._index},
+        )
+        return CaptureFrame(image=image, metadata=meta)
+
+
+def register_state_listener(adapter: CameraAdapter, callback: Callable[[CameraState], None]) -> None:
+    """Minimal future hook for connection monitoring (camera disconnect events).
+
+    Current adapters keep state internally; this helper documents the intended
+    event contract without introducing an event-bus dependency yet.
+    """
+    callback(CameraState.DISCONNECTED if not adapter.is_connected() else CameraState.CONNECTED)
