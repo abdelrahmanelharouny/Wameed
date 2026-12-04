@@ -1,0 +1,201 @@
+# Wameed Dataset Registry — authoritative machine-readable record (DATA-001)
+# Verification date: 2026-12-04. Evidence = what was actually checked, not what
+# secondary summaries claim. Statuses follow wameed.data.registry enums.
+version: "2026-12-04.1"
+datasets:
+  - id: elpv
+    name: ELPV (ZAE Bayern) — defective solar cell EL benchmark
+    source_url: "https://github.com/zae-bayern/elpv-dataset"
+    license_status: open_noncommercial_only
+    access_status: public_repo_no_data_in_git
+    download_status: downloaded_locally
+    role_in_wameed: "Classification baseline; cell-level severity (ordinal) experiments; domain baseline"
+    native_annotation_format: "labels.csv: path, defect probability (float), module type (mono|poly)"
+    derived_from: []
+    verified_on: "2026-12-04"
+    verification_evidence: >
+      Official README fetched via GitHub API (blob SHA 8d242a9): 2,624 samples,
+      300x300 px, 8-bit grayscale, from 44 modules. Images are CC BY-NC-SA 4.0
+      (non-commercial; commercial use requires contacting owners); accompanying
+      code Apache-2.0. Git tree contains NO image data (verified by root listing);
+      official distribution is the 'elpv-dataset' PyPI wheel, which bundles
+      data/labels.csv (2,624 rows) and data/images/cellNNNN.png. Local copy
+      obtained via the official wheel into data/raw/elpv (92 MB), audited with
+      wameed.data.audit (see reports/elpv_audit_summary.md).
+    limitations:
+      - "Non-commercial license: Wameed research use OK; any commercial use requires owner permission."
+      - "No defect-type classes: probability is a severity proxy, not a class."
+      - "No module identity per image: group split by module impossible; leakage from derived datasets must be governed."
+  - id: ucf_el_defect
+    name: UCF-EL-Defect — semantic segmentation of PV cells
+    source_url: "https://github.com/ucf-photovoltaics/UCF-EL-Defect"
+    license_status: unknown_requires_review
+    access_status: open_download
+    download_status: not_downloaded
+    role_in_wameed: "Semantic segmentation baseline (crack / contact / interconnect / corrosion)"
+    native_annotation_format: "annotations.csv (polygon annotations); train_images.csv / test_images.csv official split"
+    derived_from: []
+    verified_on: "2026-12-04"
+    verification_evidence: >
+      Official README fetched via GitHub API (blob SHA b0b33a4): individual cell
+      images in Test_Images/, annotations in annotations.csv, training images in
+      training/, official paper split lists included. Target defects: cracks,
+      contact defects, interconnect issues, corrosion (Fioresi et al., IEEE J.
+      Photovoltaics 2022, DOI 10.1109/JPHOTOV.2021.3131059).
+    limitations:
+      - "No license stated in README — license review required before use."
+      - "Image counts not verified locally (a 2026 study reports 11,851 of 17,064 used); count after download."
+  - id: benchmarkelimages
+    name: BenchmarkELimages — multi-class EL segmentation benchmarks (CSIR/CFV/ARTsolar + public)
+    source_url: "https://github.com/TheMakiran/BenchmarkELimages"
+    license_status: unknown_requires_review
+    access_status: open_download
+    download_status: not_downloaded
+    role_in_wameed: "Multiclass segmentation; pretraining/self-supervised; ontology cross-check"
+    native_annotation_format: "Color-indexed masks + RGB GIMP masks; ListOfClassesAndColorCodes.csv per version"
+    derived_from: ["cwru_sdle_full_module", "elpv"]
+    verified_on: "2026-12-04"
+    verification_evidence: >
+      Official README fetched via GitHub API (blob SHA e149637): dataset_20211104
+      has 24 classes (12 intrinsic + 12 extrinsic); labelled sets ship train/val/
+      test folders where TRAIN includes augmented copies (flip/rotate/mirror);
+      unlabelled set: >150,000 cell crops from 2,573 module images (Dropbox).
+      Sources: CSIR, CFV Labs, ARTsolar + public CWRU SDLE and ZAE Bayern.
+    limitations:
+      - "No license stated in README — review required."
+      - "Never mix dated versions; class mapping changes between versions."
+      - "Augmented copies inside train folders must be excluded from any independent evaluation."
+  - id: pvel_ad
+    name: PVEL-AD — photovoltaic cell anomaly detection (detection boxes)
+    source_url: "https://github.com/binyisu/PVEL-AD"
+    license_status: restricted_request_required
+    access_status: request_required
+    download_status: not_downloaded
+    role_in_wameed: "Object detection baseline; class-level localization; long-tail study"
+    native_annotation_format: "Bounding boxes (VOC-style XML) for 12 defect types"
+    derived_from: []
+    verified_on: "2026-12-04"
+    verification_evidence: >
+      Official README fetched via GitHub API (blob SHA cb5279f): 36,543 NIR
+      images, 12 categories, 40,358 ground-truth boxes; per-class trainval/test
+      table shows extreme long-tail (corner=9, fragment=7, scratch=5 trainval
+      boxes). Access: signed request form to the maintainers (institutional
+      email required); a public Google Drive link was added 2026-01-30, but
+      license terms remain unclear, so Wameed treats this as restricted until
+      the license is confirmed in writing.
+    limitations:
+      - "Boxes are not pixel masks; never treat as defect area."
+      - "Extreme long-tail classes cannot support general claims."
+      - "Test-set evaluation historically via Kaggle competition (pvelad)."
+  - id: pvel_s
+    name: PVEL-S (Kaggle bundle) — solar cell defect segmentation
+    source_url: "https://www.kaggle.com/datasets/yaozhang01182010/dataset-of-solar-cells-defect-segmentation"
+    license_status: unknown_requires_review
+    access_status: open_download
+    download_status: not_downloaded
+    role_in_wameed: "Fine-detail segmentation experiments (provisional)"
+    native_annotation_format: "Refined defect labels/annotations (masks); 3 sub-datasets bundled"
+    derived_from: ["pvel_ad"]
+    verified_on: "2026-12-04"
+    verification_evidence: >
+      Kaggle page fetched 2026-12-04: 3,140 files. Bundle contains THREE sets:
+      SolarCells (190 mono EL images 448x448; 133 train / 57 test), SolarCells-S
+      (36 images expanded to 125/55 via augmentation: rotate 180, mirror,
+      darken, brighten), and PVEL-S (1,200 polysilicon images; 840/360).
+      Kaggle lists license as 'Unknown'.
+    limitations:
+      - "License Unknown on Kaggle — review before any use."
+      - "Bundle mixes three datasets and contains augmented copies; leakage governance mandatory."
+      - "Relationship of the PVEL-S subset to PVEL-AD images must be verified by hash comparison after access."
+  - id: supsi_pv_el_hdr_bw
+    name: SUPSI PV_EL_HDR_BW_Test_DB — EL/BW/HDR with performance degradation data
+    source_url: "https://data.mendeley.com/datasets/pxyzzkbs4b/1"
+    license_status: open_commercial_ok
+    access_status: open_download
+    download_status: not_downloaded
+    role_in_wameed: "Power-loss calibration proof-of-concept; visual-to-electrical transfer study"
+    native_annotation_format: "Images + CSV/TXT metadata with electrical measurements (V, I, P) and damage descriptions"
+    derived_from: []
+    verified_on: "2026-12-04"
+    verification_evidence: >
+      Mendeley Data v1 fetched 2026-12-04: CC BY 4.0; open download 1.28 GB;
+      252 images = 84 experimental 3-image sets (EL, BW, HDR); CSV/TXT files
+      with voltage/current/power output measurements; single cell type DAUERHAFT
+      AP130X150MM (130x150 mm, 4.5 Wp), polycrystalline; 80 h experiments over
+      60 days; data provided 'as-is'.
+    limitations:
+      - "Very few physical cells (progressive damage states on the same cell(s)); NOT independent samples."
+      - "Sequential damage states must never be treated as a population benchmark."
+      - "Power values are 'measured output power under the dataset protocol' unless files prove MPP measurement."
+  - id: duramat_crack_benchmark
+    name: NREL/DuraMat crack segmentation benchmark
+    source_url: "https://datahub.duramat.org/dataset/crack-segmentation"
+    license_status: unknown_requires_review
+    access_status: unknown_requires_review
+    download_status: not_downloaded
+    role_in_wameed: "Independent crack-segmentation test (crack-focused)"
+    native_annotation_format: "TBD after access (masks)"
+    derived_from: []
+    verified_on: "2026-12-04"
+    verification_evidence: >
+      datahub.duramat.org page fetch was REJECTED by server bot protection on
+      2026-12-04 ('Request Rejected'). DOI referenced by pv-vision:
+      10.21948/1871275. No local verification possible yet; manual browser
+      check required. No claims made about license or counts.
+    limitations:
+      - "Access unverified; content/license TBD."
+      - "Scope is crack segmentation only — not all Wameed defect classes."
+  - id: cwru_sdle_full_module
+    name: CWRU SDLE full-module EL dataset (OSF 4qrtv)
+    source_url: "https://osf.io/4qrtv/"
+    license_status: open_commercial_ok
+    access_status: broken_or_unavailable
+    download_status: blocked
+    role_in_wameed: "Module-level geometry and cell extraction (provisional)"
+    native_annotation_format: "TBD — no files currently listed"
+    derived_from: []
+    verified_on: "2026-12-04"
+    verification_evidence: >
+      OSF page fetched 2026-12-04: public project 'Electroluminescent (EL) Image
+      Dataset of PV Module Under Step-wise Damp Heat Exposures', CC BY 4.0,
+      affiliated with CWRU SDLE Research Center. BOTH the main project and the
+      'Training & Testing EL Image Dataset for Machine Learning' component show
+      'No files are available at this time'. Download currently impossible.
+    limitations:
+      - "No files accessible as of verification date; re-check periodically."
+      - "Counts/formats unknown until files appear."
+  - id: solar_cell_segmentation
+    name: Solar-Cell-Segmentation-Dataset (masks for ELPV images)
+    source_url: "https://github.com/Devsingh640/Solar-Cell-Segmentation-Dataset"
+    license_status: open_noncommercial_only
+    access_status: open_download
+    download_status: not_downloaded
+    role_in_wameed: "Derived segmentation experiments on ELPV; NEVER an independent test set"
+    native_annotation_format: "Segmentation masks for elpv-dataset cell images"
+    derived_from: ["elpv"]
+    verified_on: "2026-12-04"
+    verification_evidence: >
+      Official README fetched via GitHub API (blob SHA 3dbd308): explicitly
+      presents masks for elpv-dataset images ('ground truth for elpv dataset');
+      license CC BY-NC-SA 4.0; contact email for commercial use provided.
+    limitations:
+      - "Same underlying images as ELPV: using these masks and treating ELPV as an independent test set is leakage."
+      - "Mask quality must be validated against the native images before use."
+  - id: julich_zae
+    name: Jülich DATA portal dataset (cited DOI in team research guide)
+    source_url: "https://data.fz-juelich.de/dataset.xhtml?persistentId=doi:10.26165/JUELICH-DATA/GCBNMA"
+    license_status: unknown_requires_review
+    access_status: broken_or_unavailable
+    download_status: blocked
+    role_in_wameed: "Secondary provenance for ELPV-derived material (provisional)"
+    native_annotation_format: "TBD"
+    derived_from: ["elpv"]
+    verified_on: "2026-12-04"
+    verification_evidence: >
+      data.fz-juelich.de returned 'Page Not Found' for the cited DOI on
+      2026-12-04 (verified by direct fetch). The team research guide itself
+      flagged this DOI as 'verify before relying'. ELPV provenance is already
+      covered by the official ZAE Bayern GitHub/PyPI channel; this record is
+      kept for traceability of the broken reference.
+    limitations:
+      - "Broken link; do not rely on this source. ELPV provenance via zae-bayern channel is sufficient."
