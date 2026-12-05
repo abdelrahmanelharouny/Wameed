@@ -76,7 +76,7 @@ def bench_module(n: int, seed0: int = 11) -> dict:
         warped, _ = apply_perspective(mod, strength=0.08, seed=seed0 + i)
         tracemalloc.start()
         t0 = time.perf_counter()
-        rep = pipe.run(validate_array(warped, f"bench_mod_{i}"))
+        pipe.run(validate_array(warped, f"bench_mod_{i}"))
         dt = (time.perf_counter() - t0) * 1000
         _, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()

@@ -38,7 +38,7 @@ def main() -> int:
 
     report = audit_directory(root)
     adapter = SUPSIDatasetAdapter(root)
-    samples = adapter.load()
+    _samples = adapter.load()  # load-for-parity; manifest is the persisted output
     manifest = adapter.build_manifest()
 
     # archive provenance (zip hash) if the archive is still alongside

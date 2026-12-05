@@ -63,7 +63,6 @@ def group_split(
     for g in group_ids:
         by_stratum[strata_of_group.get(g, "")].append(g)
     ordered: list[str] = []
-    buckets = [by_stratum[k] for k in sorted(by_stratum)]
     # interleave strata round-robin, then shuffle within the whole pass per stratum
     for k in sorted(by_stratum):
         rng.shuffle(by_stratum[k])

@@ -45,9 +45,12 @@ def before_after_panel(before: np.ndarray, after: np.ndarray, labels=("original"
     lo = min(b.min(), a.min())
     hi = max(b.max(), a.max())
     rng = max(hi - lo, 1e-9)
-    norm = lambda arr: ((arr - lo) / rng * 255).astype(np.uint8)
-    left = Image.fromarray(norm(b)).convert("RGB")
-    right = Image.fromarray(norm(a)).convert("RGB")
+
+    def _norm(arr: np.ndarray) -> np.ndarray:
+        return ((arr - lo) / rng * 255).astype(np.uint8)
+
+    left = Image.fromarray(_norm(b)).convert("RGB")
+    right = Image.fromarray(_norm(a)).convert("RGB")
     panel = Image.new("RGB", (left.width * 2 + 12, left.height + 18), "white")
     panel.paste(left, (0, 18))
     panel.paste(right, (left.width + 12, 18))
