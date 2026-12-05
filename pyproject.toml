@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wameed"
-version = "0.2.0"
+version = "0.3.0"
 description = "Automated Real-Time Electroluminescence Solar Cell Diagnostics & Physics-Informed Power-Loss Estimation"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -34,3 +34,13 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+# Phase 4.1 (WS6.3): error-focused linting — real defects (E/F/W), not style
+# churn. Line length is advisory here; historical files predate the config.
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
