@@ -20,3 +20,32 @@ Full lifecycle matrix grows with each phase. Below: Phase 0–3 coverage — eve
 | G0 governance | 25–29 | `05_governance.md`, decision log | this matrix |
 
 **Deferred (not Phase 0–3 scope):** FR-004/006 implementation (P4), FR-007..013 (P5–P10), FR-014..020 runtime (P11+), HW procurement (G2 gate).
+
+---
+
+# Phase 4.1 appendix (2026-12-05) — CV Pipeline Hardening & Verification
+
+Phase 4.1 acceptance criteria (P41-001..020) traced to artifacts and executable evidence. Full per-criterion verdicts: `reports/phase4.1_acceptance_report.md` §5.
+
+| Criterion | Artifact(s) | Executable evidence |
+| --- | --- | --- |
+| P41-001 enhancement propagation | `imaging/pipeline.py` (`ImageState`), D-014 | `tests/test_imaging_pipeline_state.py` (behavioral: cells/features differ with enhancement) |
+| P41-002 source immutability | `ImageState.original` contract | bit-exact pre/post comparison, both modes |
+| P41-003 feature config consistency | `imaging/features.py` shared contract | params recorded per stage/per cell; determinism test |
+| P41-004 homography preserved | `report.rectification` (matrix+inverse+corners) | serialization round-trip test |
+| P41-005 cells carry original coordinates | `grid.extract_cells(transform=...)` | polygon vs manual inverse-homography values |
+| P41-006 structure crop-offset restoration | `coordinates.component_coordinate_record` | exact offset arithmetic + full-chain status tests |
+| P41-007 independent geometry validation | `geometry.validate_homography_points` | synthetic internal landmarks; perturbed-H detection |
+| P41-008 uint16 determinism | `io.convert_to_grayscale` + D-015 | fixed-range determinism + anti-observed-max test |
+| P41-009 RGB/RGBA conversions | `io.convert_to_grayscale` | channel-order, alpha-drop, u16-RGB tests |
+| P41-010 bit-depth semantics | provenance fields (D-015) | per-channel/total decomposition incl. u16 RGB=48 |
+| P41-011 grid acceptance | `grid.detect_cell_grid` checks (D-017) | sliver-module test: count match refused |
+| P41-012 structure assumptions documented | `structures.py` docstring + experiment | robustness manifest with degradation envelope |
+| P41-013 failure behavior explicit | `imaging/errors.py` (D-018) | end-to-end policy tests per code |
+| P41-014 partial/complete representation | `ProcessingReport.status/partial_results` | partial-run report test |
+| P41-015 JSON serialization reliability | sanitizer + strict writes | NaN/inf/numpy hostile-payload tests |
+| P41-016 new tests cover fixes | 8 new/extended test files | 73 new tests (200 total) |
+| P41-017 regression suite executed | full run 2026-12-05 | 200 passed / 0 failed / 7 dataset-gated skips |
+| P41-018 CI implemented | `.github/workflows/ci.yml` | ruff clean locally; workflow committed (first run pending push) |
+| P41-019 docs reflect implementation | spec rev 1.1, D-014..D-019, README | this matrix + reports |
+| P41-020 acceptance + execution reports | `reports/phase4.1_*.md` | committed on `phase4.1-hardening` |
