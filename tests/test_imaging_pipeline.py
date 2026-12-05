@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 
-import numpy as np
 import pytest
 
 from wameed.imaging import ImagingPipeline, load_pipeline_config, run_file

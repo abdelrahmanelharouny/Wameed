@@ -1,7 +1,6 @@
 """Dataset registry validation tests against the authoritative registry file."""
 from __future__ import annotations
 
-import pytest
 
 from wameed.data.registry import DatasetRegistry
 

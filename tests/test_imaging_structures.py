@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from wameed.imaging.structures import detect_metallization
 from wameed.imaging.synthetic import synthetic_cell
