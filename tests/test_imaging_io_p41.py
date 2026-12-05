@@ -15,7 +15,6 @@ from wameed.imaging.io import (
     IntensityPolicy,
     convert_to_grayscale,
     load_image,
-    to_grayscale_u8,
     validate_array,
 )
 

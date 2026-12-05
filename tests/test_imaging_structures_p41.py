@@ -7,7 +7,6 @@ the ontology rule enforced: quality labels never assert electrical states.
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from wameed.imaging.coordinates import CoordinateTransform
 from wameed.imaging.structures import (

@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wameed.imaging import ImagingPipeline, load_pipeline_config
+from wameed.imaging import ImagingPipeline
 from wameed.imaging.errors import PipelineFailure
 from wameed.imaging.io import validate_array
 from wameed.imaging.report import (

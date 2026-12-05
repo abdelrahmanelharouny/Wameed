@@ -7,7 +7,6 @@ Proves the executable failure policy end-to-end through the real pipeline:
 """
 from __future__ import annotations
 
-import json
 
 import numpy as np
 import pytest
