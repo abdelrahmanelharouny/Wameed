@@ -8,6 +8,16 @@ Design rules implemented:
 - Thin-crack preservation is a first-class concern: ``crack_preservation``
   measures how much of a known thin dark line survives each op (used by the
   Phase 4 ablation experiment; master gate: "do not distort crack geometry").
+
+Phase 4.1 (Workstream 1.1, D-014):
+- ``validate_ops`` validates an enhancement op list BEFORE processing starts
+  (fail fast at pipeline construction — unknown ops surface there, never
+  mid-run).
+- ``array_characteristics`` records the input/output characteristics
+  (shape/dtype/min/max/mean/std) of every op so the enhancement chain is
+  reproducible from the report (the Phase 4 defect: the enhanced image was
+  computed, recorded, and then DISCARDED — downstream stages kept consuming
+  the un-enhanced source).
 """
 from __future__ import annotations
 
@@ -26,6 +36,41 @@ def register_op(name: str):
         OPS[name] = fn
         return fn
     return deco
+
+
+# ---------------------------------------------------------------- helpers
+def validate_ops(ops: list) -> list[tuple[str, dict]]:
+    """Validate an enhancement op list BEFORE processing starts (fail fast).
+
+    Accepts the YAML config shapes (``["op_name"]`` or ``[{"op": name,
+    "params": {...}}]``) and raises ``KeyError`` listing every unknown op so
+    misconfiguration surfaces at pipeline construction, not mid-run.
+    Returns the normalized [(name, params), ...] list.
+    """
+    normalized: list[tuple[str, dict]] = []
+    unknown: list[str] = []
+    for op in ops or []:
+        name = op["op"] if isinstance(op, dict) else str(op)
+        params = op.get("params", {}) if isinstance(op, dict) else {}
+        if name not in OPS:
+            unknown.append(name)
+        normalized.append((name, dict(params or {})))
+    if unknown:
+        raise KeyError(f"unknown enhancement op(s) {unknown} (available: {sorted(OPS)})")
+    return normalized
+
+
+def array_characteristics(arr: np.ndarray) -> dict:
+    """Input/output characteristics of a working image (Workstream 1.1 record)."""
+    a = np.asarray(arr)
+    return {
+        "shape": [int(d) for d in a.shape[:2]],
+        "dtype": str(a.dtype),
+        "min": round(float(a.min()), 3),
+        "max": round(float(a.max()), 3),
+        "mean": round(float(a.mean()), 3),
+        "std": round(float(a.std()), 3),
+    }
 
 
 def apply_op(name: str, gray: np.ndarray, **params) -> tuple[np.ndarray, dict]:
