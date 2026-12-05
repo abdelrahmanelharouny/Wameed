@@ -74,3 +74,16 @@ Honesty rule kept: numbers are stored-file processing only; T_capture/T_ingest a
 - Authorized training corpus: ELPV (2,624 cells; split manifest seed 42, 0 validation errors); features are production-ready for the HOG+SVM classical baseline (`features.extract_features`, params pinned in report records).
 - SUPSI = calibration-transfer corpus only (L5): 84 sequential states, 2 physical cells, protocol-bound power labels — never a population benchmark.
 - Next-phase prep: (1) calibrate quality thresholds on a reference capture set when camera lands; (2) ELPV HOG+SVM baseline with the frozen split; (3) UCF license review to unblock segmentation corpora.
+
+---
+
+# Dated amendment — 2026-12-05 (Phase 4.1, recorded after the fact)
+
+This amendment records corrections Phase 4.1 made to Phase 4 claims. The original report above is preserved verbatim — history is not rewritten.
+
+1. **Deliverable 10/13 claims were overstated in Phase 4.** "Cell extraction + coordinate mapping: bboxes map back via inverse homography" — the mapping utility existed but was NEVER called by the pipeline; rectification matrices were computed then discarded; structure coordinates were crop-local with offsets unrestored. Phase 4.1 (D-016) integrated the full coordinate chain and the claim is now test-backed (`tests/test_imaging_coordinates.py`, `tests/test_imaging_grid_p41.py`).
+2. **Deliverable 13's enhancement path had a correctness defect.** Enhancement outputs were computed and recorded but NEVER reached downstream stages; the pipeline docstring's partial-result promise was contradicted by re-raise behavior. Phase 4.1 (D-014/D-018) fixed both; the behavioral proof is `tests/test_imaging_pipeline_state.py` + `tests/test_imaging_errors.py`.
+3. **Deliverable 7's "reprojection error" was a corner-fitting residual** (fit and evaluated on the same 4 correspondences). Phase 4.1 labels it `error_basis: corner_fitting_residual` and adds independent validation (`validate_homography_points`) — "subpixel accuracy across a module" was never a legitimate claim from that number.
+4. **Deliverable 9 accepted grids on count match even when cells violated min_cell_size** (P41-011 defect). Fixed and tested (D-017).
+5. **Test counts in this report (120/127) reflect the Phase 4 suite;** the suite grew to 200 tests in Phase 4.1. The 7 dataset-gated skips remain explicit and by design.
+6. **Benchmark artifacts of Phase 4 remain untouched**; Phase 4.1 performance deltas are recorded in `reports/phase4.1_acceptance_report.md` §8.
