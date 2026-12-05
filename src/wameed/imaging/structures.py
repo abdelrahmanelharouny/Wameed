@@ -1,6 +1,9 @@
 """Stage 2c — Busbar & finger structure detection (master §12, ontology A02/A03).
 
-Method (classical, projection-free, tilt-robust):
+Method (classical, projection-free, tilt-robust) — RETAINED as the reproducible
+baseline after the Phase 4.1 robustness review (decision D-013 stands; see
+``scripts/experiments/exp_structure_robustness.py`` for the controlled
+synthetic comparison):
 1. **White top-hat** with a square kernel LARGER than the busbar width —
    thin bright structures (busbars AND fingers) pop out against the local
    background regardless of a small line tilt (a tilted line is still locally
@@ -20,6 +23,40 @@ factors, so a fixed pixel width does not transfer between datasets (D-013).
 Kernel guidance: ``tophat_kernel_px`` must exceed the busbar width at the
 image's scale (e.g., 11 for ~300 px cells with ~7 px busbars; 41 for ~3000 px
 SUPSI images with ~30 px busbars).
+
+KNOWN ASSUMPTIONS AND FAILURE MODES (Workstream 4.3, documented honestly):
+- **Orientation**: components are classified as lines when taller than
+  ``min_line_height_frac`` of the image height. Strongly tilted metallization
+  (rotated cells) lowers component height and can split one busbar into
+  several fragments; the fragment count then rises WITHOUT any crack present.
+- **Width variation**: perspective inflation changes widths by local scale;
+  the auto width split adapts but borderline lines near the threshold are
+  inherently ambiguous.
+- **Fragmentation**: connected-component fragmentation has MANY causes
+  (cracks, blur, low contrast, warp interpolation). Fragmentation alone is
+  NEVER proof of a crack or of an electrical interruption (ontology rule:
+  observed structure vs inferred electrical state).
+- **Merging**: nearby structures (finger + busbar crossing) can merge into
+  one component and distort the width statistics.
+- **Low contrast**: the response threshold ``max(response_threshold,
+  0.25*tophat.max())`` is image-dependent; very low-contrast metallization on
+  a bright background may produce no response at all — reported as zero
+  candidates rather than invented.
+- **Resolution**: at coarse resolutions fingers approach the pixel scale and
+  drop out; at fine scales kernels must be re-scaled (kernel guidance above).
+
+Phase 4.1 additions:
+- **Coordinates (Workstream 2.4)**: every component record carries its
+  CROP-local bbox (the detector works on cropped cell interiors) restored
+  through CELL -> RECTIFIED -> ORIGINAL frames via
+  ``coordinates.component_coordinate_record``. Interior-crop offsets are
+  accounted explicitly; an ORIGINAL mapping is claimed only when the full
+  transformation chain is valid.
+- **Detection quality (Workstream 4.4)**: each component is tagged
+  ``validated`` (strong response contrast AND full-span geometry),
+  ``candidate`` (detected) or ``ambiguous`` (borderline width at the split
+  threshold, fragmented, or weak contrast). These are detection-quality
+  labels on OBSERVATIONS — they never assert an electrical state.
 """
 from __future__ import annotations
 
@@ -27,6 +64,12 @@ from typing import Any
 
 import cv2
 import numpy as np
+
+from .coordinates import CoordinateTransform, component_coordinate_record
+
+QUALITY_VALIDATED = "validated"
+QUALITY_CANDIDATE = "candidate"
+QUALITY_AMBIGUOUS = "ambiguous"
 
 
 def _spacing_stats(centers: list[float]) -> dict[str, Any] | None:
@@ -52,12 +95,47 @@ def _auto_width_split(widths: list[int], fallback: int = 4) -> tuple[int, str]:
     return int(round(mid)), f"auto: largest width gap {gap}px -> threshold {int(round(mid))}px"
 
 
+def _detection_quality(ratio: float, width_px: int, height_px: int,
+                       h_img: int, width_thr: int) -> str:
+    """Detection-quality tag on an OBSERVATION (never an electrical inference).
+
+    - ``validated``: response contrast >= 2x threshold AND full-span geometry
+      (height >= 0.9 * image height) — a strong, complete observation.
+    - ``ambiguous``: width within 1px of the busbar/finger split threshold,
+      OR fragmented (height < 0.5 * height), OR weak contrast (< 1.3x).
+    - ``candidate``: everything else (detected, unremarkable).
+    """
+    if ratio >= 2.0 and height_px >= 0.9 * h_img:
+        return QUALITY_VALIDATED
+    if (abs(width_px - width_thr) <= 1 or height_px < 0.5 * h_img or ratio < 1.3):
+        return QUALITY_AMBIGUOUS
+    return QUALITY_CANDIDATE
+
+
+def _quality_summary(lines: list[dict]) -> dict[str, int]:
+    return {
+        "validated": sum(1 for line in lines if line["detection_quality"] == QUALITY_VALIDATED),
+        "candidate": sum(1 for line in lines if line["detection_quality"] == QUALITY_CANDIDATE),
+        "ambiguous": sum(1 for line in lines if line["detection_quality"] == QUALITY_AMBIGUOUS),
+    }
+
+
 def detect_metallization(gray: np.ndarray,
                          min_busbar_width_px: int | None = None,
                          tophat_kernel_px: int = 11,
                          min_line_height_frac: float = 0.15,
-                         response_threshold: float = 10.0) -> dict[str, Any]:
-    """Detect busbars + fingers via top-hat response + connected components."""
+                         response_threshold: float = 10.0,
+                         crop_offset: tuple[int, int] = (0, 0),
+                         cell_bbox_rectified: list[int] | None = None,
+                         coordinate_transform: CoordinateTransform | None = None) -> dict[str, Any]:
+    """Detect busbars + fingers via top-hat response + connected components.
+
+    Phase 4.1: pass ``crop_offset`` (the interior-crop origin within the cell)
+    and ``cell_bbox_rectified`` (the host cell's bbox in the rectified image)
+    so every component's coordinates are restored through the
+    CROP -> CELL -> RECTIFIED frames, plus ``coordinate_transform`` for the
+    perspective step to ORIGINAL (claimed only when valid).
+    """
     img = gray.astype(np.uint8)
     h, w = img.shape[:2]
     k = max(3, int(tophat_kernel_px) | 1)
@@ -74,13 +152,20 @@ def detect_metallization(gray: np.ndarray,
         x, y, bw, bh, area = (int(v) for v in stats[label])
         if bh < min_height or area < 6:
             continue
-        lines.append({
+        component_pixels = tophat[labels == label]
+        mean_response = float(component_pixels.mean()) if component_pixels.size else 0.0
+        ratio = mean_response / thr if thr > 0 else 0.0
+        record = {
             "center_px": [round(float(centroids[label][0]), 1), round(float(centroids[label][1]), 1)],
             "bbox": [x, y, bw, bh],
             "width_px": bw,
             "height_px": bh,
             "area_px": area,
-        })
+            "mean_response": round(mean_response, 2),
+            "response_contrast_ratio": round(ratio, 3),
+            "detection_quality": _detection_quality(ratio, bw, bh, h, 0),
+        }
+        lines.append(record)
 
     widths = [line["width_px"] for line in lines]
     if min_busbar_width_px is None:
@@ -88,9 +173,28 @@ def detect_metallization(gray: np.ndarray,
     else:
         width_thr, width_note = int(min_busbar_width_px), "fixed threshold from config"
 
+    # width threshold is needed inside _detection_quality for ambiguity tagging
+    for line in lines:
+        line["detection_quality"] = _detection_quality(
+            line["response_contrast_ratio"], line["width_px"], line["height_px"], h, width_thr)
+
     busbars = [line for line in lines if line["width_px"] >= width_thr]
     fingers = [line for line in lines if line["width_px"] < width_thr]
     n_fragments = sum(1 for f in fingers if f["height_px"] < 0.9 * h)
+
+    def _with_coords(line: dict) -> dict:
+        """Attach the restored 4-frame coordinate block (Workstream 2.4)."""
+        line = dict(line)
+        line["coordinates"] = component_coordinate_record(
+            bbox_crop=line["bbox"],
+            crop_offset=crop_offset,
+            cell_bbox_rectified=cell_bbox_rectified,
+            transform=coordinate_transform,
+        )
+        return line
+
+    busbars = [_with_coords(b) for b in busbars]
+    fingers = [_with_coords(f) for f in fingers]
 
     bus_centers = [b["center_px"][0] for b in busbars]
     fing_centers = [f["center_px"][0] for f in fingers]
@@ -104,12 +208,22 @@ def detect_metallization(gray: np.ndarray,
         "min_busbar_width_px": width_thr,
         "width_split_note": width_note,
         "n_line_components": len(lines),
+        "detection_quality_note": ("validated/candidate/ambiguous are detection-quality labels on "
+                                   "OBSERVED structures; none of them asserts an electrical state "
+                                   "(ontology A02/A03 vs C02/C06)"),
+        "coordinate_restoration": {
+            "crop_offset": [int(crop_offset[0]), int(crop_offset[1])],
+            "cell_bbox_rectified": list(cell_bbox_rectified) if cell_bbox_rectified else None,
+            "original_mapping_claimed": bool(
+                coordinate_transform is not None and coordinate_transform.is_valid),
+        },
         "busbars": {
             "ontology_class": "A02_busbar",
             "n": len(busbars),
             "records": busbars,
             "x_positions_px": bus_centers,
             "spacing": _spacing_stats(bus_centers),
+            "quality_summary": _quality_summary(busbars),
         },
         "fingers": {
             "ontology_class": "A03_finger",
@@ -117,6 +231,7 @@ def detect_metallization(gray: np.ndarray,
             "records": fingers,
             "x_positions_px": fing_centers,
             "spacing": _spacing_stats(fing_centers),
+            "quality_summary": _quality_summary(fingers),
             "n_short_fragments": n_fragments,
             "note": ("candidates only; short fragments hint at interruptions (C02 evidence) "
                      "but C02/C06 assertions require Phase 9 topology analysis"),

@@ -21,14 +21,20 @@ import numpy as np
 def synthetic_cell(size: int = 300, n_busbars: int = 3, n_fingers: int = 14,
                    base: int = 170, crack: tuple[float, float, float, float] | None = None,
                    dark_patch: tuple[int, int, int, int] | None = None,
+                   busbar_half_width: int = 3,
                    seed: int | None = None) -> np.ndarray:
-    """One EL-like cell. ``crack`` = (x0, y0, x1, y1) thin dark line in px."""
+    """One EL-like cell. ``crack`` = (x0, y0, x1, y1) thin dark line in px.
+
+    ``busbar_half_width`` controls busbar thickness (drawn width =
+    2*half_width + 1 px); the default keeps the historical 7 px busbars
+    (Phase 4.1 Workstream 4.3 uses it for width-variation experiments).
+    """
     rng = np.random.default_rng(seed)
     img = np.full((size, size), base, dtype=np.float64)
     img += rng.normal(0, 3.0, img.shape)
     for i in range(n_busbars):                       # wide bright busbars
         x = int((i + 1) * size / (n_busbars + 1))
-        img[:, max(0, x - 3):x + 4] = 225
+        img[:, max(0, x - busbar_half_width):x + busbar_half_width + 1] = 225
     for i in range(n_fingers):                       # thin bright fingers
         x = int(i * size / n_fingers)
         img[:, x] = 200
@@ -70,7 +76,10 @@ def apply_perspective(image: np.ndarray, strength: float = 0.10,
     """
     h, w = image.shape[:2]
     rng = np.random.default_rng(seed)
-    jitter = lambda: float(rng.uniform(-strength, strength))
+
+    def jitter() -> float:
+        return float(rng.uniform(-strength, strength))
+
     tl = [jitter() * w, jitter() * h]
     tr = [w - jitter() * w, jitter() * h]
     br = [w - jitter() * w, h - jitter() * h]
