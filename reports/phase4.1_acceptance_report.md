@@ -127,11 +127,11 @@ run(): state = ImageState(original[immutable], canonical_gray[conversion record]
 | P41-015 | JSON report serialization reliable | **PASS** | hostile-payload tests; strict `allow_nan=False`; atomic tmp cleanup |
 | P41-016 | New tests cover all critical fixes | **PASS** | 73 new tests mapped 1:1 in RTM appendix |
 | P41-017 | Full available regression suite executed | **PASS** | 200/0/7 (2026-12-05, this environment; §6) |
-| P41-018 | GitHub Actions CI implemented & verified | **PASS (with note)** | workflow authored + YAML validated + identical commands verified locally; file delivery blocked by connector workflow-scope (403) — verbatim content in execution report §C.2; hosted run observable after manual addition |
+| P41-018 | GitHub Actions CI implemented & verified | **BLOCKED / NOT DELIVERED** | workflow YAML was authored and its commands were checked locally, but `.github/workflows/ci.yml` is absent from the branch; no hosted GitHub Actions run exists |
 | P41-019 | Technical documentation reflects implementation | **PASS** | spec rev 1.1; D-014..D-019; README; RTM; amendment (not rewrites) |
 | P41-020 | Phase 4.1 acceptance & handover reports complete | **PASS** | this report + `reports/phase4.1_execution_report.md` |
 
-**BLOCKED / NOT APPLICABLE:** none. P41-018 carries a scoped delivery note (connector workflow-scope), the implementation itself is complete and locally verified.
+**BLOCKED:** P41-018 is not delivered: the workflow file is absent and no hosted run is available. All other listed software acceptance criteria retain their recorded local evidence.
 
 ## 6. Test Execution Results
 
@@ -197,4 +197,4 @@ Synthetic full-module benchmark (2×3, n=20, same script): Phase 4 **P50 243 ms 
 
 ## 12. Final Acceptance Decision
 
-**ACCEPT — Phase 4.1 complete on the evidence above.** All 20 criteria PASS (P41-018 with a scoped delivery note). The implementation is scientifically reliable, coordinate-traceable, failure-explicit, and regression-green (200/0/7); Phase 5 can build on it without inheriting the twelve confirmed Phase 4 defects. Two external observables (first CI run, data-bearing suite) are documented with precise resolution paths — they gate nothing inside this phase's software scope.
+**ACCEPT WITH ONE INFRASTRUCTURE EXCEPTION.** The Phase 4.1 code hardening has the documented local regression evidence (200/0/7 as of 2026-12-05), but P41-018 is not complete until the workflow is committed and a hosted run passes. Dataset-bearing integration tests also require a run in an environment with authorized ELPV/SUPSI copies. Phase 5 work may proceed on a separate branch, but do not describe the complete acceptance package as closed until these items are evidenced.
