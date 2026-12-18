@@ -55,7 +55,8 @@ def test_black_level_correction_recorded():
     assert g[0, 0] == 0                      # below black level -> clipped to 0
     assert rec["clipped_low_pixels"] >= 1
     assert rec["policy"]["black_level"] == 1500
-    assert int(img[0, 1]) * 255 / (65535 - 1500) - int(g[0, 1]) < 1.0
+    expected = (int(img[0, 1]) - 1500) * 255 / (65535 - 1500)
+    assert abs(expected - int(g[0, 1])) < 1.0
 
 
 def test_white_level_clipping_and_saturation_preserved():
