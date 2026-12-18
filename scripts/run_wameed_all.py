@@ -326,7 +326,10 @@ def main() -> int:
         ]
         if args.phase5_epochs is not None:
             phase5.extend(["--epochs", str(args.phase5_epochs)])
-        _run_step("phase5_classification", phase5, run_dir, steps)
+        _run_step(
+            "phase5_classification", phase5, run_dir, journal,
+            timeout_seconds=args.step_timeout_seconds,
+        )
         _run_step(
             "phase5_1_acceptance",
             [
@@ -425,7 +428,10 @@ def main() -> int:
             ]
             if cell_grid.is_file():
                 measure_command.extend(["--cell-grid", str(cell_grid)])
-            _run_step("phase8_calibrated_geometry", measure_command, run_dir, steps)
+            _run_step(
+                "phase8_calibrated_geometry", measure_command, run_dir, journal,
+                timeout_seconds=args.step_timeout_seconds,
+            )
         else:
             journal.skip_step(
                 "phase8_calibrated_geometry",
@@ -491,7 +497,10 @@ def main() -> int:
                         reason="optional independent evidence manifest was not supplied",
                     )
             if found:
-                _run_step("phase9_10_evidence", evidence_command, run_dir, steps)
+                _run_step(
+                    "phase9_10_evidence", evidence_command, run_dir, journal,
+                    timeout_seconds=args.step_timeout_seconds,
+                )
 
 
         electrical_root = annotation_root / "electrical"
