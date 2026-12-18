@@ -100,3 +100,13 @@ def test_power_input_preflight_rejects_different_measurement_conditions():
     data["samples"][0]["observed_condition_id"] = "ALT-CONDITION"
     with pytest.raises(PowerCalibrationError, match="same condition_id"):
         validate_power_loss_calibration_input(data)
+
+
+def test_power_preflight_rejects_mixed_conditions_across_specimens():
+    from wameed.electrical.power_model import validate_power_loss_calibration_input
+
+    data = _manifest()
+    data["samples"][0]["reference_condition_id"] = "ALT-CONDITION"
+    data["samples"][0]["observed_condition_id"] = "ALT-CONDITION"
+    with pytest.raises(PowerCalibrationError, match="one identical measurement condition"):
+        validate_power_loss_calibration_input(data)

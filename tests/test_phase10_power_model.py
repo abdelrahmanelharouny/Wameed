@@ -137,3 +137,11 @@ def test_power_loss_prediction_requires_calibrated_measurement_context(metadata,
             },
             **metadata,
         )
+
+
+def test_power_model_rejects_mixed_conditions_across_specimens():
+    manifest = _manifest()
+    manifest["samples"][0]["reference_condition_id"] = "ALT-CONDITION"
+    manifest["samples"][0]["observed_condition_id"] = "ALT-CONDITION"
+    with pytest.raises(PowerCalibrationError, match="one identical measurement condition"):
+        fit_power_loss_calibration(manifest)

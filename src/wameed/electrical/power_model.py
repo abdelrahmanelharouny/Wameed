@@ -165,6 +165,7 @@ def fit_power_loss_calibration(
     instrument_ids = {
         str(row["reference_instrument_calibration_id"]).strip() for row in rows
     }
+    condition_ids = {str(row["reference_condition_id"]).strip() for row in rows}
     if len(protocol_ids) != 1:
         raise PowerCalibrationError(
             "all calibration pairs must use one identical measurement protocol"
@@ -172,6 +173,10 @@ def fit_power_loss_calibration(
     if len(instrument_ids) != 1:
         raise PowerCalibrationError(
             "all calibration pairs must use one identical instrument calibration"
+        )
+    if len(condition_ids) != 1:
+        raise PowerCalibrationError(
+            "all calibration pairs must use one identical measurement condition"
         )
     specimens = sorted(set(specimen_ids))
     if len(specimens) < minimum_specimens:
@@ -246,9 +251,7 @@ def fit_power_loss_calibration(
         "training_feature_ranges": train_ranges,
         "protocol_id": next(iter(protocol_ids)),
         "instrument_calibration_id": next(iter(instrument_ids)),
-        "condition_ids": sorted({
-            str(row["reference_condition_id"]).strip() for row in rows
-        }),
+        "condition_id": next(iter(condition_ids)),
         "training_specimen_ids": train_specimens,
         "calibration_input_sha256": hashlib.sha256(
             json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
@@ -302,9 +305,9 @@ def predict_power_loss(
         raise PowerCalibrationError(
             "prediction instrument_calibration_id does not match calibration"
         )
-    if condition_id not in model.get("condition_ids", []):
+    if condition_id != model.get("condition_id"):
         raise PowerCalibrationError(
-            "prediction condition_id is outside the calibrated measurement conditions"
+            "prediction condition_id does not match the calibrated measurement condition"
         )
     coefficients = model.get("coefficients", {})
     ranges = model.get("training_feature_ranges", {})
@@ -350,6 +353,7 @@ def validate_power_loss_calibration_input(
     calibrations = {
         str(row["reference_instrument_calibration_id"]).strip() for row in rows
     }
+    conditions = {str(row["reference_condition_id"]).strip() for row in rows}
     if len(protocols) != 1:
         raise PowerCalibrationError(
             "all calibration pairs must use one identical measurement protocol"
@@ -357,6 +361,10 @@ def validate_power_loss_calibration_input(
     if len(calibrations) != 1:
         raise PowerCalibrationError(
             "all calibration pairs must use one identical instrument calibration"
+        )
+    if len(conditions) != 1:
+        raise PowerCalibrationError(
+            "all calibration pairs must use one identical measurement condition"
         )
     specimens = sorted(set(specimen_ids))
     if len(specimens) < minimum_specimens:
@@ -373,9 +381,7 @@ def validate_power_loss_calibration_input(
         "measurement_ids": measurement_ids,
         "protocol_id": next(iter(protocols)),
         "instrument_calibration_id": next(iter(calibrations)),
-        "condition_ids": sorted({
-            str(row["reference_condition_id"]).strip() for row in rows
-        }),
+        "condition_id": next(iter(conditions)),
         "input_manifest_sha256": hashlib.sha256(
             json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest(),
