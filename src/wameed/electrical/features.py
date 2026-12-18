@@ -112,7 +112,12 @@ def validate_phase10_feature_review_manifest(source: str | Path | dict) -> dict:
             raise PowerFeatureAssemblyError(f"{label}.cell_id must look like R01C01")
         if row.get("review_status") != "REVIEWED":
             raise PowerFeatureAssemblyError(f"{label} must have review_status=REVIEWED")
+        if row.get("geometry_review_status") != "REVIEWED":
+            raise PowerFeatureAssemblyError(
+                f"{label} must have geometry_review_status=REVIEWED"
+            )
         reviewers.add(_text(row, "reviewer_id", label))
+        reviewers.add(_text(row, "geometry_reviewer_id", label))
         _text(row, "crack_mask_path", label)
         crack_hash = _text(row, "crack_mask_sha256", label)
         if not re.fullmatch(r"[0-9a-fA-F]{64}", crack_hash):
@@ -225,6 +230,13 @@ def assemble_phase10_power_loss_input(
         raise PowerFeatureAssemblyError("Phase 9 must remain NOT_MEASURED and c06_asserted=false")
 
     calibration_id = _text(geometry, "calibration_id", "Phase 8 report")
+    phase7_root = Path(
+        _text(geometry, "source_phase7_experiment", "Phase 8 report")
+    ).expanduser().resolve()
+    if not phase7_root.is_dir():
+        raise PowerFeatureAssemblyError(
+            f"Phase 8 source Phase 7 experiment directory does not exist: {phase7_root}"
+        )
     if calibration.get("calibration_id") != calibration_id:
         raise PowerFeatureAssemblyError("calibration artifact does not match Phase 8 report")
     if geometry.get("calibration_record_sha256") != calibration.get("record_sha256"):
@@ -281,7 +293,17 @@ def assemble_phase10_power_loss_input(
         cell_id = annotation["cell_id"]
         _check_cell_id(cell_id, grid)
 
-        metrics = geometry_by_id[sample_id].get("metrics")
+        geometry_row = geometry_by_id[sample_id]
+        _verified_file(
+            phase7_root,
+            _text(geometry_row, "prediction_mask", f"Phase 8 sample {sample_id}"),
+            _text(
+                geometry_row, "prediction_mask_sha256",
+                f"Phase 8 sample {sample_id}"
+            ),
+            f"Phase 8 defect mask for {sample_id}",
+        )
+        metrics = geometry_row.get("metrics")
         if not isinstance(metrics, dict) or metrics.get("physical_measurements_available") is not True:
             raise PowerFeatureAssemblyError(f"calibrated Phase 8 geometry is unavailable for {sample_id}")
         if metrics.get("calibration_id") != calibration_id:
@@ -387,6 +409,9 @@ def assemble_phase10_power_loss_input(
                 "topology": topology_by_sample[sample_id],
                 "feature_review_status": "REVIEWED",
                 "feature_reviewer_id": review_by_id[sample_id]["reviewer_id"],
+                "geometry_review_status": "REVIEWED",
+                "geometry_reviewer_id": review_by_id[sample_id]["geometry_reviewer_id"],
+                "defect_mask_sha256": geometry_by_id[sample_id]["prediction_mask_sha256"],
                 "crack_mask_sha256": review_by_id[sample_id]["crack_mask_sha256"],
                 "crack_length_mm": (
                     features_by_sample[sample_id]["crack_length_mm_per_cell_diagonal"]

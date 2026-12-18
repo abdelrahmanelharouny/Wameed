@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -52,6 +53,7 @@ def main() -> int:
             rows.append({
                 "sample_id": item["sample_id"],
                 "prediction_mask": str(relative),
+                "prediction_mask_sha256": hashlib.sha256(mask_path.read_bytes()).hexdigest(),
                 "metrics": measured,
             })
         report = {

@@ -52,6 +52,9 @@ def _fixtures(tmp_path, specimen_count=20):
     pairs = []
     crack_dir = tmp_path / "crack_masks"
     crack_dir.mkdir()
+    phase7_root = tmp_path / "phase7"
+    predicted_mask_dir = phase7_root / "predicted_masks"
+    predicted_mask_dir.mkdir(parents=True)
 
     for index in range(specimen_count):
         sample_id = f"sample-{index:02d}"
@@ -66,12 +69,20 @@ def _fixtures(tmp_path, specimen_count=20):
         crack_mask[2, 1:1 + crack_pixels] = 255
         crack_path = crack_dir / f"{sample_id}.png"
         Image.fromarray(crack_mask).save(crack_path)
+
+        defect_mask = np.zeros((12, 12), dtype=np.uint8)
+        defect_mask[0, :int(area)] = 255
+        defect_path = predicted_mask_dir / f"{sample_id}.png"
+        Image.fromarray(defect_mask).save(defect_path)
+
         review_rows.append({
             "sample_id": sample_id,
             "specimen_id": specimen_id,
             "cell_id": "R01C01",
             "review_status": "REVIEWED",
             "reviewer_id": "reviewer-feature-1",
+            "geometry_review_status": "REVIEWED",
+            "geometry_reviewer_id": "reviewer-geometry-1",
             "crack_mask_path": f"crack_masks/{sample_id}.png",
             "crack_mask_sha256": _sha(crack_path),
             "expected_finger_count": 100,
@@ -82,6 +93,8 @@ def _fixtures(tmp_path, specimen_count=20):
 
         geometry_rows.append({
             "sample_id": sample_id,
+            "prediction_mask": f"predicted_masks/{sample_id}.png",
+            "prediction_mask_sha256": _sha(defect_path),
             "metrics": {
                 "physical_measurements_available": True,
                 "calibration_id": calibration["calibration_id"],
@@ -136,6 +149,7 @@ def _fixtures(tmp_path, specimen_count=20):
 
     geometry_report = _write_json(tmp_path / "geometry.json", {
         "schema_version": "wameed.phase8-calibrated-mask-report.v1",
+        "source_phase7_experiment": str(phase7_root),
         "calibration_id": calibration["calibration_id"],
         "calibration_record_sha256": calibration["record_sha256"],
         "cell_grid": grid,
@@ -260,4 +274,25 @@ def test_phase10_assembly_rejects_non_reviewed_topology_assertion(tmp_path):
     _write_json(paths["topology"], topology)
 
     with pytest.raises(PowerFeatureAssemblyError, match="unsupported electrical assertion"):
+        _assemble(paths)
+
+
+
+def test_phase10_assembly_rejects_changed_phase8_defect_mask(tmp_path):
+    paths = _fixtures(tmp_path)
+    geometry = json.loads(paths["geometry"].read_text(encoding="utf-8"))
+    geometry["results"][0]["prediction_mask_sha256"] = "0" * 64
+    _write_json(paths["geometry"], geometry)
+
+    with pytest.raises(PowerFeatureAssemblyError, match="Phase 8 defect mask.*SHA-256 mismatch"):
+        _assemble(paths)
+
+
+def test_phase10_assembly_rejects_unreviewed_phase8_geometry(tmp_path):
+    paths = _fixtures(tmp_path)
+    review = json.loads(paths["review"].read_text(encoding="utf-8"))
+    review["samples"][0]["geometry_review_status"] = "PENDING"
+    _write_json(paths["review"], review)
+
+    with pytest.raises(PowerFeatureAssemblyError, match="geometry_review_status=REVIEWED"):
         _assemble(paths)

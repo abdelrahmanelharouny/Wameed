@@ -254,6 +254,26 @@ def check_dataset_readiness(
             electrical_pairs = electrical_payload.get("pairs")
             if electrical_payload.get("schema_version") != "wameed.electrical-measurement-pairs.v1" or not isinstance(electrical_pairs, list) or not electrical_pairs:
                 raise ValueError("measurement_pairs.json has no valid non-empty pairs list")
+            paired_samples = set()
+            for pair in electrical_pairs:
+                if not isinstance(pair, dict):
+                    raise ValueError("measurement_pairs.json entries must be objects")
+                sample_id = pair.get("sample_id")
+                if not isinstance(sample_id, str):
+                    raise ValueError("every electrical pair needs a top-level sample_id")
+                paired_samples.add(sample_id)
+            missing_electrical_samples = sorted(set(review_ids) - paired_samples)
+            if missing_electrical_samples:
+                raise ValueError(
+                    "reviewed visual samples are missing paired electrical measurements: "
+                    f"{missing_electrical_samples}"
+                )
+            missing_topology_samples = sorted(set(review_ids) - topology_ids)
+            if missing_topology_samples:
+                raise ValueError(
+                    "Phase 9 topology manifest is missing reviewed sample IDs: "
+                    f"{missing_topology_samples}"
+                )
             for pair in electrical_pairs:
                 sample_id = pair.get("sample_id")
                 if not isinstance(sample_id, str) or sample_id not in review_ids:
