@@ -198,3 +198,27 @@ def test_pipeline_records_conversion_record(tmp_path):
     assert conv["lossy"] is True
     assert conv["policy"]["method"] == "fixed_range_linear"
     assert "observed-max" in " ".join(conv["notes"])
+
+
+
+def test_palette_png_is_decoded_before_grayscale_conversion(tmp_path):
+    palette = Image.new("P", (16, 16))
+    palette_values = [0, 0, 0, 255, 0, 0] + [0] * (768 - 6)
+    palette.putpalette(palette_values)
+    palette.putdata([1] * (16 * 16))
+    path = tmp_path / "palette.png"
+    palette.save(path)
+
+    loaded = load_image(path)
+    assert loaded.provenance.native_mode == "P"
+    assert loaded.image.ndim == 3
+    assert loaded.provenance.extra["palette_decoded"] is True
+    assert loaded.image[0, 0].tolist() == [255, 0, 0]
+
+    gray, _ = convert_to_grayscale(loaded.image)
+    assert gray.mean() == pytest.approx(0.299 * 255, abs=1.5)
+
+
+def test_validate_array_rejects_unsupported_channel_counts():
+    with pytest.raises(ImageValidationError, match="unsupported channel count 2"):
+        validate_array(np.zeros((16, 16, 2), dtype=np.uint8), "two-channel")
