@@ -32,12 +32,20 @@ def validate_arr(arr, image_id=None):
 
 
 # ------------------------------------------------- E201 enhancement failure
-def test_enhancement_failure_degrades_but_continues():
+def test_enhancement_failure_degrades_but_continues(monkeypatch):
     """A failing enhancement op must NOT abort the run: downstream continues
-    on the un-enhanced canonical source and the report says so."""
+    on the un-enhanced canonical source and the report says so.
+
+    Inject the failure at the enhancement boundary so the regression is
+    independent of OpenCV's version-specific kernel-size behavior.
+    """
+    def boom(*args, **kwargs):
+        raise RuntimeError("synthetic enhancement failure")
+
+    monkeypatch.setattr(pipeline_module, "apply_op", boom)
     cell = synthetic_cell(300, seed=71)
     cfg = load_pipeline_config("configs/imaging/elpv.yaml")
-    cfg["params"]["enhance"]["ops"] = [{"op": "median_blur", "params": {"ksize": 999}}]
+    cfg["params"]["enhance"]["ops"] = [{"op": "median_blur", "params": {"ksize": 3}}]
     rep = ImagingPipeline(cfg).run(validate_arr(cell))
     assert rep.status == STATUS_PARTIAL
     codes = [e["code"] for e in rep.error_summary]
