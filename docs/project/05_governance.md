@@ -116,3 +116,14 @@ OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical 
 - **Phase 7:** the first segmentation implementation is a one-class grayscale U-Net on MSPS binary expert masks. MSPS is reused by Phase 6 detection and Phase 7 segmentation. UCF-EL-Defect and BenchmarkELimages remain optional multi-class sources pending license/schema approval.
 - **Test discipline:** validation comes only from official training data; checkpoint and threshold selection never use official test. Synthetic CI proves software contracts only.
 - **Working convention:** main is the sole integration branch. Temporary branches are not created for routine phase work unless isolation is required for a concrete reason.
+
+
+---
+
+## 13. Phase 8 geometry software baseline (2026-12-18)
+
+- **Input contract:** a reviewed or model-produced binary defect-region mask with an explicit source image reference.
+- **Measurements:** pixel area/fraction, pixel-edge perimeter, skeleton length, connected components, component boxes and centroids.
+- **Physical units:** mm/mm² are emitted only with both axis scales and a calibration ID/source; anisotropic scale and area uncertainty are supported.
+- **Semantic boundary:** visual defect geometry is not automatically inactive electrical area, electrical disconnection, or power loss.
+- **Remaining gate:** validate measurements against manual reference masks and a calibrated imaging plane before making engineering-accuracy claims.

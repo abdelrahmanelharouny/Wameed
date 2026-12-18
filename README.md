@@ -145,3 +145,12 @@ Phase 7 adds a grayscale U-Net baseline using MSPS expert binary masks. The exac
     python scripts/train_phase7_msps.py --device auto
 
 Implementation and synthetic tests are code-readiness evidence, not empirical acceptance. Real-data claims remain pending the local MSPS archive and domain review. See docs/models/phase7_msps_segmentation_baseline.md.
+
+
+## Phase 8 — Defect geometry metrics
+
+The Phase 8 geometry module measures area, image-area fraction, perimeter, skeleton length, connected components, bounding boxes and centroids from a binary defect mask. Physical units require a supplied anisotropic pixel-to-mm calibration record (both axes, calibration ID and source); otherwise outputs remain pixels only. Defect-mask area is not called electrically inactive area or power loss.
+
+    python scripts/analyze_mask_geometry.py path/to/defect_mask.png
+
+See docs/models/phase8_geometry_metrics.md.

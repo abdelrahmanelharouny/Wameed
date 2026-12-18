@@ -1,0 +1,23 @@
+version: 1
+measurement_semantics: segmented_defect_region
+physical_scale:
+  enabled: false
+  required_fields:
+    - mm_per_pixel_x
+    - mm_per_pixel_y
+    - calibration_id
+    - source
+  uncertainty_fields:
+    - uncertainty_x_mm_per_pixel
+    - uncertainty_y_mm_per_pixel
+metrics:
+  area: true
+  perimeter: true
+  skeleton_length: true
+  connected_components: true
+  bounding_box: true
+  centroid: true
+  area_fraction: true
+interpretation:
+  defect_mask_is_electrical_inactive_area: false
+  defect_geometry_is_power_loss: false
