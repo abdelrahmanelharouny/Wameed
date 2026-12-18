@@ -219,3 +219,42 @@ def test_quality_always_reads_pre_enhancement_image(tmp_path):
     direct = ImagingPipeline(_cell_config(tmp_path)).run(validate_arr(noisy))
     assert rep.quality["metrics"]["snr_proxy"] == \
         pytest.approx(direct.quality["metrics"]["snr_proxy"], abs=1e-9)
+
+
+
+def test_module_enhancement_ops_cannot_be_silently_ignored(tmp_path):
+    cfg = _module_config(tmp_path, enhance_ops=[
+        {"op": "clahe", "params": {"clip_limit": 2.0}}
+    ])
+    cfg["pipeline"]["stages"] = [
+        stage for stage in cfg["pipeline"]["stages"] if stage != "enhance"
+    ]
+    with pytest.raises(ValueError, match="pipeline.stages omits 'enhance'"):
+        ImagingPipeline(cfg)
+
+
+def test_partial_cell_feature_failures_downgrade_report(tmp_path, monkeypatch):
+    from wameed.imaging import pipeline as pipeline_module
+
+    cfg = _module_config(tmp_path)
+    original_validate = pipeline_module.validate_feature_compatibility
+    calls = 0
+
+    def fail_first_cell(params, image_shape):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise pipeline_module.FeatureConfigError("synthetic per-cell failure")
+        return original_validate(params, image_shape)
+
+    monkeypatch.setattr(
+        pipeline_module, "validate_feature_compatibility", fail_first_cell
+    )
+    module = synthetic_module(rows=2, cols=3, seed=31)
+    report = ImagingPipeline(cfg).run(validate_arr(module, "partial-cell-features"))
+
+    assert report.status == "partial"
+    partial = report.partial_results["partially_available_outputs"]["cell_features"]
+    assert len(partial["failed_cells"]) == 1
+    assert len(partial["available_cell_ids"]) == 5
+    assert partial["expected_cell_count"] == 6
