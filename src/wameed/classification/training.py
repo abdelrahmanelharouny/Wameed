@@ -340,7 +340,7 @@ def train_hog_svm(
             C=float(model_config.get("C", 10.0)),
             gamma=model_config.get("gamma", "scale"),
             class_weight=model_config.get("class_weight", "balanced"),
-            probability=False, decision_function_shape="ovr", random_state=seed,
+            decision_function_shape="ovr", random_state=seed,
         )),
     ])
     estimator.fit(x_train, labels["train"])
