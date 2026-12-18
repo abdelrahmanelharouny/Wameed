@@ -153,6 +153,30 @@ class ImagingPipeline:
         }
         if unknown:
             raise ValueError(f"unknown stages in config: {sorted(unknown)}")
+        if len(set(self.stages)) != len(self.stages):
+            raise ValueError("pipeline.stages must not contain duplicate stage names")
+
+        # Enforce the dependency order whenever both stages are configured.
+        # This prevents reports that look complete even though a dependent
+        # stage ran before its prerequisite (for example structures before grid).
+        positions = {name: index for index, name in enumerate(self.stages)}
+        ordered_pairs = (
+            ("validate", "quality"),
+            ("quality", "enhance"),
+            ("quality", "features"),
+            ("enhance", "features"),
+            ("enhance", "rectify"),
+            ("rectify", "grid"),
+            ("grid", "structures"),
+            ("grid", "cell_features"),
+        )
+        for prerequisite, dependent in ordered_pairs:
+            if (prerequisite in positions and dependent in positions
+                    and positions[prerequisite] >= positions[dependent]):
+                raise ValueError(
+                    f"pipeline stage order invalid: '{prerequisite}' must precede '{dependent}'"
+                )
+
         if "rectify" in self.stages or "grid" in self.stages:
             if self.mode != "full_module":
                 raise ValueError("rectification/grid stages require pipeline.mode=full_module "
@@ -170,6 +194,13 @@ class ImagingPipeline:
         features_params = dict(self.config.get("params", {}).get("features", {}))
         self._feature_params = resolve_feature_params(features_params)
         grid_params = dict(self.config.get("params", {}).get("grid", {}))
+        if "structures" in self.stages:
+            structure_params = dict(self.config.get("params", {}).get("structures", {}))
+            margin = float(structure_params.get("interior_margin_frac", 0.06))
+            if not np.isfinite(margin) or not 0.0 <= margin < 0.5:
+                raise ValueError(
+                    "structures.interior_margin_frac must be finite and in [0, 0.5)"
+                )
         size = grid_params.get("rectified_size", [800, 600])
         if (not isinstance(size, (list, tuple)) or len(size) != 2
                 or not all(isinstance(v, int) and v >= 8 for v in size)):
