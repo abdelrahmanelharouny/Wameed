@@ -105,3 +105,18 @@ def test_component_record_refuses_faked_mapping_on_invalid_transform():
     assert rec["coordinate_status"] == "crop_cell_rectified"
     assert rec["frames"]["original_module"]["polygon_xy"] is None
     assert rec["frames"]["original_module"]["reason"] == "transform invalid"
+
+
+
+def test_explicit_valid_status_cannot_override_singular_matrix():
+    transform = CoordinateTransform(np.zeros((3, 3)), status="valid")
+    assert transform.status == "invalid"
+    assert not transform.is_valid
+    with pytest.raises(ValueError, match="refused"):
+        transform.map_points(np.array([[1.0, 1.0]]))
+
+
+def test_valid_status_without_matrix_is_unavailable():
+    transform = CoordinateTransform(None, status="valid")
+    assert transform.status == "unavailable"
+    assert not transform.is_valid
