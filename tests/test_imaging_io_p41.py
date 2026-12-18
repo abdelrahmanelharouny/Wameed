@@ -216,6 +216,9 @@ def test_palette_png_is_decoded_before_grayscale_conversion(tmp_path):
     assert loaded.image.ndim == 3
     assert loaded.provenance.extra["palette_decoded"] is True
     assert loaded.image[0, 0].tolist() == [255, 0, 0]
+    assert loaded.provenance.bit_depth == 24
+    assert loaded.provenance.total_nominal_depth == 24
+    assert loaded.provenance.extra["source_bit_depth"] == 8
 
     gray, _ = convert_to_grayscale(loaded.image)
     assert gray.mean() == pytest.approx(0.299 * 255, abs=1.5)
