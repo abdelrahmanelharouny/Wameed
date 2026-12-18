@@ -158,7 +158,7 @@ def create_app(
     ):
         path = store.image_path(inspection_id)
         record = store.get_inspection(inspection_id)
-        return FileResponse(path, filename=record["source_filename"])
+        return FileResponse(path, filename=record["source_filename"], content_disposition_type="inline")
 
     @app.get("/api/v1/inspections/{inspection_id}/artifacts")
     def list_artifacts(
@@ -178,6 +178,9 @@ def create_app(
             store.artifact_path(inspection_id, artifact_id),
             media_type=record["content_type"],
             filename=record["filename"],
+            content_disposition_type=(
+                "inline" if record["content_type"].startswith("image/") else "attachment"
+            ),
         )
 
     @app.post("/api/v1/inspections/{inspection_id}/artifacts", status_code=201)
@@ -270,7 +273,8 @@ def create_app(
             if y < 54:
                 page.showPage()
                 y = height - 48
-            page.drawString(42, y, str(value)[:115])
+            safe_value = str(value).encode("ascii", "replace").decode("ascii")
+            page.drawString(42, y, safe_value[:115])
             y -= leading
 
         page.setTitle(f"Wameed inspection {inspection_id}")
