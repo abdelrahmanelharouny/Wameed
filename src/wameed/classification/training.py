@@ -122,9 +122,7 @@ def _write_predictions(
 def _model_card(model_name: str, model_version: str, metrics: dict, provenance: dict, training: dict, latency: dict) -> str:
     return f"""# Model Card — {model_name}
 
-**Version:** {model_version}  
-**Purpose:** research baseline for cell-level ELPV severity ranking.  
-**Status:** trained artifact generated locally; not distributed by this repository.
+**Version:** {model_version}\n\n**Purpose:** research baseline for cell-level ELPV severity ranking.\n\n**Status:** trained artifact generated locally; not distributed by this repository.
 
 ## Intended task and labels
 
