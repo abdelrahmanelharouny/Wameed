@@ -11,12 +11,14 @@ import hashlib
 import json
 import math
 import re
+
+import cv2
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from .geometry import detect_module_boundary, rectify, validate_homography_points
+from .geometry import GeometryError, detect_module_boundary, rectify, validate_homography_points
 from .grid import detect_cell_grid
 from .io import convert_to_grayscale, load_image
 from .structures import detect_metallization
@@ -57,6 +59,8 @@ def load_reference_validation_manifest(manifest_path: str | Path) -> dict[str, A
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ReferenceValidationError(f"cannot read reference-validation manifest: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise ReferenceValidationError("reference-validation manifest root must be a JSON object")
     if payload.get("schema_version") != REFERENCE_VALIDATION_SCHEMA:
         raise ReferenceValidationError(f"schema_version must be {REFERENCE_VALIDATION_SCHEMA!r}")
     if payload.get("evidence_class") != "real_camera_reference":
@@ -163,6 +167,7 @@ def load_reference_validation_manifest(manifest_path: str | Path) -> dict[str, A
 
     required_kinds = payload.get("required_kinds", ["cell", "module"])
     if (not isinstance(required_kinds, list) or not required_kinds
+            or any(not isinstance(kind, str) for kind in required_kinds)
             or not set(required_kinds).issubset({"cell", "module"})):
         raise ReferenceValidationError("required_kinds must contain cell and/or module")
     available = {sample["kind"] for sample in samples}
@@ -194,28 +199,47 @@ def match_boxes(
     *,
     iou_threshold: float = 0.5,
 ) -> dict[str, Any]:
-    """Greedy score-ordered one-to-one box matching; no SciPy dependency."""
-    candidates = []
+    """Maximum-cardinality one-to-one IoU matching without SciPy dependency."""
+    if not math.isfinite(iou_threshold) or not 0.0 <= iou_threshold <= 1.0:
+        raise ValueError("iou_threshold must be finite and in [0, 1]")
+    adjacency: dict[int, list[tuple[float, int]]] = {}
     for pred_index, pred_box in enumerate(predicted):
+        matches = []
         for ref_index, ref_box in enumerate(reference):
             overlap = box_iou(pred_box, ref_box)
             if overlap >= iou_threshold:
-                candidates.append((overlap, pred_index, ref_index))
-    candidates.sort(reverse=True)
-    used_predictions: set[int] = set()
-    used_references: set[int] = set()
-    matched_ious = []
-    for overlap, pred_index, ref_index in candidates:
-        if pred_index in used_predictions or ref_index in used_references:
-            continue
-        used_predictions.add(pred_index)
-        used_references.add(ref_index)
-        matched_ious.append(overlap)
+                matches.append((overlap, ref_index))
+        adjacency[pred_index] = sorted(matches, reverse=True)
+
+    # Augmenting paths avoid the cardinality failures possible with a greedy
+    # global-IoU sort (one locally-best match can otherwise block two valid
+    # matches). Among alternatives, higher-IoU edges are tried first.
+    reference_to_prediction: dict[int, tuple[int, float]] = {}
+
+    def augment(pred_index: int, seen_references: set[int]) -> bool:
+        for overlap, ref_index in adjacency[pred_index]:
+            if ref_index in seen_references:
+                continue
+            seen_references.add(ref_index)
+            previous = reference_to_prediction.get(ref_index)
+            if previous is None or augment(previous[0], seen_references):
+                reference_to_prediction[ref_index] = (pred_index, overlap)
+                return True
+        return False
+
+    prediction_order = sorted(
+        adjacency,
+        key=lambda index: (len(adjacency[index]), -adjacency[index][0][0] if adjacency[index] else 0.0),
+    )
+    for pred_index in prediction_order:
+        augment(pred_index, set())
+
+    matched_ious = [item[1] for item in reference_to_prediction.values()]
     tp = len(matched_ious)
     fp = len(predicted) - tp
     fn = len(reference) - tp
     precision = tp / (tp + fp) if tp + fp else 1.0
-    recall = tp / (tp + fn) if tp + fn else 1.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
     return {
         "tp": tp,
@@ -234,7 +258,9 @@ def _aggregate_counts(rows: list[dict[str, Any]], category: str) -> dict[str, An
     fp = sum(row[category]["fp"] for row in rows)
     fn = sum(row[category]["fn"] for row in rows)
     precision = tp / (tp + fp) if tp + fp else 1.0
-    recall = tp / (tp + fn) if tp + fn else 1.0
+    # Undefined recall when the reference set contains no objects is not a
+    # perfect score; report zero so acceptance cannot pass vacuously.
+    recall = tp / (tp + fn) if tp + fn else 0.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
     return {
         "tp": tp,
@@ -259,6 +285,15 @@ def validate_imaging_reference_set(manifest_path: str | Path) -> dict[str, Any]:
         validated = load_image(sample["_resolved_image_path"], image_id=sample["sample_id"])
         gray, _ = convert_to_grayscale(validated.image)
         if sample["kind"] == "cell":
+            image_h, image_w = gray.shape[:2]
+            for category in ("busbars", "fingers"):
+                for box in sample["annotations"][category]:
+                    x, y, width, height = box
+                    if x < 0 or y < 0 or x + width > image_w or y + height > image_h:
+                        raise ReferenceValidationError(
+                            f"{sample['sample_id']}: {category} annotation lies outside "
+                            f"the {image_w}x{image_h} source image"
+                        )
             result = detect_metallization(
                 gray,
                 min_busbar_width_px=sample.get("min_busbar_width_px"),
@@ -297,10 +332,42 @@ def validate_imaging_reference_set(manifest_path: str | Path) -> dict[str, Any]:
                     "reason": "module boundary not detected; image-frame fallback is not accepted as real geometry evidence",
                 }
             else:
-                rectified = rectify(gray, boundary["corners"], tuple(sample["output_size"]))
                 points = sample["control_points"]
                 source_points = np.asarray([point["source_xy"] for point in points], dtype=np.float64)
                 target_points = np.asarray([point["rectified_xy"] for point in points], dtype=np.float64)
+                image_h, image_w = gray.shape[:2]
+                output_w, output_h = sample["output_size"]
+                if (np.any(source_points[:, 0] < 0) or np.any(source_points[:, 0] >= image_w)
+                        or np.any(source_points[:, 1] < 0) or np.any(source_points[:, 1] >= image_h)
+                        or np.any(target_points[:, 0] < 0) or np.any(target_points[:, 0] >= output_w)
+                        or np.any(target_points[:, 1] < 0) or np.any(target_points[:, 1] >= output_h)):
+                    raise ReferenceValidationError(
+                        f"{sample['sample_id']}: independent control points must lie within "
+                        "the source and rectified image bounds"
+                    )
+                contour = np.asarray(boundary["corners"], dtype=np.float32)
+                minimum_interior_distance = max(5.0, 0.01 * min(image_w, image_h))
+                for source_point in source_points:
+                    distance = cv2.pointPolygonTest(
+                        contour, (float(source_point[0]), float(source_point[1])), True
+                    )
+                    if distance < minimum_interior_distance:
+                        raise ReferenceValidationError(
+                            f"{sample['sample_id']}: control point is not an independent "
+                            "interior landmark (too close to/outside the fitted boundary)"
+                        )
+                try:
+                    rectified = rectify(gray, boundary["corners"], tuple(sample["output_size"]))
+                except GeometryError as exc:
+                    row = {
+                        "sample_id": sample["sample_id"],
+                        "kind": "module",
+                        "accepted": False,
+                        "reason": f"homography rectification failed: {exc}",
+                    }
+                    geometry_rows.append(row)
+                    sample_rows.append(row)
+                    continue
                 independent = validate_homography_points(
                     rectified["homography"]["matrix"], source_points, target_points
                 )

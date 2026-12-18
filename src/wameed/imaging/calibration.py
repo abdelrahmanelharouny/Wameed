@@ -80,6 +80,8 @@ def load_reference_capture_manifest(
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise CalibrationError(f"cannot read reference manifest: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise CalibrationError("reference manifest root must be a JSON object")
     if payload.get("schema_version") != REFERENCE_SCHEMA_VERSION:
         raise CalibrationError(
             f"schema_version must be {REFERENCE_SCHEMA_VERSION!r}"
@@ -106,6 +108,9 @@ def load_reference_capture_manifest(
     for field in required_profile:
         if field not in profile or profile[field] is None or profile[field] == "":
             raise CalibrationError(f"camera_profile.{field} is required")
+    for field in ("profile_id", "camera_model", "pixel_format", "lens_model", "capture_mode"):
+        if not isinstance(profile[field], str) or not profile[field].strip():
+            raise CalibrationError(f"camera_profile.{field} must be a non-empty string")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{1,63}", str(profile["profile_id"])):
         raise CalibrationError("camera_profile.profile_id must be a safe 2-64 character identifier")
     if profile["sensor_bit_depth"] not in (8, 10, 12, 14, 16):
@@ -118,8 +123,12 @@ def load_reference_capture_manifest(
         value = profile[field]
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise CalibrationError(f"camera_profile.{field} must be finite")
-    if profile["black_level"] >= profile["white_level"]:
-        raise CalibrationError("camera_profile.black_level must be below white_level")
+    sensor_max = (1 << int(profile["sensor_bit_depth"])) - 1
+    if not (0 <= profile["black_level"] < profile["white_level"] <= sensor_max):
+        raise CalibrationError(
+            "camera_profile black_level/white_level must satisfy "
+            f"0 <= black_level < white_level <= {sensor_max} for the declared sensor bit depth"
+        )
     if not isinstance(profile["capture_mode"], str) or not profile["capture_mode"].strip():
         raise CalibrationError("camera_profile.capture_mode must be a non-empty string")
 
@@ -140,7 +149,7 @@ def load_reference_capture_manifest(
             raise CalibrationError(f"samples[{index}].sample_id must be unique and non-empty")
         sample_ids.add(sample_id)
         split = sample.get("split")
-        if split not in groups_by_split:
+        if not isinstance(split, str) or split not in groups_by_split:
             raise CalibrationError(f"samples[{index}].split must be calibration or validation")
         group_id = sample.get("capture_group_id")
         if not isinstance(group_id, str) or not group_id.strip():
@@ -176,7 +185,7 @@ def load_reference_capture_manifest(
         if len(set(tags)) != len(tags):
             raise CalibrationError(f"samples[{index}].issue_tags contains duplicates")
         expected = sample.get("expected_verdict")
-        if expected not in {"PASS", "WARN", "RETAKE"} or expected != _expected_verdict(set(tags)):
+        if not isinstance(expected, str) or expected not in {"PASS", "WARN", "RETAKE"} or expected != _expected_verdict(set(tags)):
             raise CalibrationError(
                 f"samples[{index}].expected_verdict conflicts with its adjudicated issue_tags"
             )
@@ -482,6 +491,8 @@ def load_calibration_profile(profile_path: str | Path) -> dict[str, Any]:
         profile = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise CalibrationError(f"cannot read calibration profile {path}: {exc}") from exc
+    if not isinstance(profile, dict):
+        raise CalibrationError("calibration profile root must be a JSON object")
     if profile.get("schema_version") != CALIBRATION_SCHEMA_VERSION:
         raise CalibrationError(f"unsupported calibration profile schema in {path}")
     if profile.get("evidence_class") != "real_camera_reference":
@@ -504,8 +515,21 @@ def load_calibration_profile(profile_path: str | Path) -> dict[str, Any]:
         value = thresholds[key]
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise CalibrationError(f"calibration profile threshold {key!r} must be finite numeric")
-    if thresholds["blur_warn_score"] <= thresholds["blur_min_score"]:
-        raise CalibrationError("calibration profile blur_warn_score must exceed blur_min_score")
+    if not 0 <= thresholds["saturation_max_ratio"] <= 1:
+        raise CalibrationError("saturation_max_ratio must be in [0, 1]")
+    if not 0 <= thresholds["underexposure_max_ratio"] <= 1:
+        raise CalibrationError("underexposure_max_ratio must be in [0, 1]")
+    for key in ("saturation_threshold", "underexposure_threshold", "usable_low", "usable_high"):
+        if not 0 <= thresholds[key] <= 255:
+            raise CalibrationError(f"{key} must be in canonical uint8 range [0, 255]")
+    if thresholds["usable_low"] >= thresholds["usable_high"]:
+        raise CalibrationError("usable_low must be below usable_high")
+    if thresholds["blur_min_score"] < 0 or thresholds["blur_warn_score"] <= thresholds["blur_min_score"]:
+        raise CalibrationError("blur thresholds must be non-negative and warn must exceed retake")
+    if not 0 <= thresholds["ambient_border_max_mean"] <= 255:
+        raise CalibrationError("ambient_border_max_mean must be in [0, 255]")
+    if not 0 < thresholds["border_ring_fraction"] <= 0.5:
+        raise CalibrationError("border_ring_fraction must be in (0, 0.5]")
     if not isinstance(profile.get("threshold_source"), str) or not profile["threshold_source"].strip():
         raise CalibrationError("calibration profile has no threshold_source")
     return profile
