@@ -14,6 +14,7 @@ elpv_dataset/data/ -> data/raw/elpv/). See docs/datasets/download_access.md.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -21,12 +22,24 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src"))
 
+from wameed.common import write_json  # noqa: E402
 from wameed.data.audit import audit_directory          # noqa: E402
 from wameed.data.loaders import ELPVDatasetAdapter     # noqa: E402
 
 
 def main() -> int:
-    root = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "data" / "raw" / "elpv"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", nargs="?", type=Path, default=REPO / "data" / "raw" / "elpv")
+    parser.add_argument(
+        "--output-dir", type=Path, default=REPO / "data" / "manifests" / "elpv"
+    )
+    parser.add_argument(
+        "--summary-output", type=Path, default=REPO / "reports" / "elpv_audit_summary.md"
+    )
+    args = parser.parse_args()
+    root = args.root.expanduser().resolve()
+    out_dir = args.output_dir.expanduser().resolve()
+    summary_output = args.summary_output.expanduser().resolve()
     if not root.exists():
         print(f"ELPV raw copy not found at {root}", file=sys.stderr)
         return 1
@@ -36,10 +49,9 @@ def main() -> int:
     _samples = adapter.load()  # load-for-parity; manifest is the persisted output
     manifest = adapter.build_manifest()
 
-    out_dir = REPO / "data" / "manifests" / "elpv"
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "audit_report.json").write_text(json.dumps(report, indent=2))
-    (out_dir / "class_distribution.json").write_text(json.dumps(manifest, indent=2))
+    write_json(out_dir / "audit_report.json", report, allow_nan=False)
+    write_json(out_dir / "class_distribution.json", manifest, allow_nan=False)
 
     md = [
         "# ELPV Local Audit Summary",
@@ -56,7 +68,8 @@ def main() -> int:
         "",
         "Per-project policy, full per-image hash tables are NOT committed.",
     ]
-    (REPO / "reports" / "elpv_audit_summary.md").write_text("\n".join(md), encoding="utf-8")
+    summary_output.parent.mkdir(parents=True, exist_ok=True)
+    summary_output.write_text("\n".join(md), encoding="utf-8")
     print(json.dumps({k: report[k] for k in ("n_files", "n_images", "n_corrupt_images", "n_exact_duplicate_files")}))
     print(json.dumps({k: manifest[k] for k in ("n_samples", "defect_probability_distribution", "module_type_distribution")}))
     return 0
