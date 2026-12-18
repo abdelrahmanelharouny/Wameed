@@ -28,10 +28,11 @@ class COCOAnnotationError(ValueError):
 
 
 class COCOBBoxDataset:
-    """Strict COCO bounding-box dataset for PV EL defect classes.
+    """Strict COCO instance-box dataset for reviewed PV EL defect classes.
 
-    The images entries must also carry specimen_group. This project extension
-    prevents crops from the same physical specimen leaking across partitions.
+    The images entries must also carry specimen_group. Crowd annotations are
+    rejected because this trainer/evaluator does not implement COCO ignore-region
+    semantics; accepted annotations must represent individual reviewed instances.
     """
 
     def __init__(
@@ -133,8 +134,17 @@ class COCOBBoxDataset:
                 image_id = int(annotation["image_id"])
                 category_id = int(annotation["category_id"])
                 x, y, width, height = (float(value) for value in annotation["bbox"])
+                iscrowd = annotation.get("iscrowd", 0)
             except (KeyError, TypeError, ValueError) as exc:
                 raise COCOAnnotationError(f"invalid COCO annotation at index {index}") from exc
+            if isinstance(iscrowd, bool) or not isinstance(iscrowd, int) or iscrowd not in (0, 1):
+                raise COCOAnnotationError(
+                    f"COCO iscrowd must be integer 0 or 1 at annotation index {index}"
+                )
+            if iscrowd == 1:
+                raise COCOAnnotationError(
+                    "iscrowd=1 crowd annotations are unsupported; provide reviewed instance boxes"
+                )
             if annotation_id in seen_annotation_ids:
                 raise COCOAnnotationError(f"duplicate annotation id: {annotation_id}")
             seen_annotation_ids.add(annotation_id)
@@ -152,7 +162,7 @@ class COCOBBoxDataset:
             self.annotations_by_image[image_id].append({
                 "bbox_xyxy": [x, y, x + width, y + height],
                 "label": self.category_to_label[category_id],
-                "iscrowd": int(annotation.get("iscrowd", 0)),
+                "iscrowd": iscrowd,
             })
 
         self.category_counts = {
@@ -352,11 +362,22 @@ def evaluate_multiclass_detection(
         gt_labels = np.asarray(
             target.get("labels", []), dtype=np.int64
         ).reshape(-1)
+        gt_iscrowd = np.asarray(
+            target.get("iscrowd", np.zeros(len(gt_boxes), dtype=np.int64))
+        ).reshape(-1)
 
         if len(pred_boxes) != len(pred_scores) or len(pred_boxes) != len(pred_labels):
             raise ValueError(f"prediction boxes, scores and labels must align for image {image_index}")
-        if len(gt_boxes) != len(gt_labels):
-            raise ValueError(f"target boxes and labels must align for image {image_index}")
+        if len(gt_boxes) != len(gt_labels) or len(gt_boxes) != len(gt_iscrowd):
+            raise ValueError(
+                f"target boxes, labels and iscrowd must align for image {image_index}"
+            )
+        if not np.isin(gt_iscrowd, (0, 1)).all():
+            raise ValueError(f"target iscrowd values must be 0 or 1 for image {image_index}")
+        if np.any(gt_iscrowd == 1):
+            raise ValueError(
+                f"crowd annotations (iscrowd=1) are unsupported by this evaluator for image {image_index}"
+            )
         if (
             not np.isfinite(pred_boxes).all()
             or not np.isfinite(pred_scores).all()

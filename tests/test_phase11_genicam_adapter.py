@@ -8,6 +8,7 @@ import pytest
 
 from wameed.hardware import (
     CameraDisconnected,
+    CameraError,
     GenICamCameraAdapter,
     UnsupportedPixelFormat,
 )
@@ -33,6 +34,9 @@ class _FakeAcquirer:
         self.stopped = False
         self.destroyed = False
         self.fetch_timeout = None
+        self.start_error = None
+        self.stop_error = None
+        self.destroy_error = None
         self.remote_device = SimpleNamespace(node_map=SimpleNamespace(
             ExposureTime=SimpleNamespace(value=2500.0),
             Gain=SimpleNamespace(value=3.0),
@@ -40,12 +44,18 @@ class _FakeAcquirer:
 
     def start(self):
         self.started = True
+        if self.start_error is not None:
+            raise self.start_error
 
     def stop(self):
         self.stopped = True
+        if self.stop_error is not None:
+            raise self.stop_error
 
     def destroy(self):
         self.destroyed = True
+        if self.destroy_error is not None:
+            raise self.destroy_error
 
     def fetch(self, timeout=None):
         self.fetch_timeout = timeout
@@ -63,6 +73,7 @@ class _FakeHarvester:
         self.created_with = None
         self.acquirer = _FakeAcquirer(component)
         self.reset_called = False
+        self.reset_error = None
         _FakeHarvester.last_instance = self
 
     def add_file(self, path):
@@ -77,12 +88,31 @@ class _FakeHarvester:
 
     def reset(self):
         self.reset_called = True
+        if self.reset_error is not None:
+            raise self.reset_error
 
 
-def _install_fake_harvester(monkeypatch, component, serial="CAM-001"):
+def _install_fake_harvester(
+    monkeypatch,
+    component,
+    serial="CAM-001",
+    *,
+    fail_start=False,
+    fail_stop=False,
+    fail_destroy=False,
+    fail_reset=False,
+):
     class FakeFactory(_FakeHarvester):
         def __init__(self):
             super().__init__(component, serial=serial)
+            if fail_start:
+                self.acquirer.start_error = RuntimeError("simulated start failure")
+            if fail_stop:
+                self.acquirer.stop_error = RuntimeError("simulated stop failure")
+            if fail_destroy:
+                self.acquirer.destroy_error = RuntimeError("simulated destroy failure")
+            if fail_reset:
+                self.reset_error = RuntimeError("simulated reset failure")
 
     package = ModuleType("harvesters")
     core = ModuleType("harvesters.core")
@@ -178,4 +208,46 @@ def test_genicam_adapter_fails_closed_when_serial_is_not_found(tmp_path, monkeyp
     with pytest.raises(CameraDisconnected, match="found 0"):
         adapter.open()
     assert _FakeHarvester.last_instance.reset_called is True
+    assert adapter.is_connected() is False
+
+
+def test_genicam_adapter_cleans_up_acquirer_when_start_fails(tmp_path, monkeypatch):
+    cti = tmp_path / "vendor.cti"
+    cti.write_bytes(b"fake-cti")
+    _install_fake_harvester(monkeypatch, _component(), fail_start=True)
+
+    adapter = GenICamCameraAdapter(cti, "CAM-001")
+    with pytest.raises(RuntimeError, match="simulated start failure"):
+        adapter.open()
+
+    fake = _FakeHarvester.last_instance
+    assert fake.acquirer.started is True
+    assert fake.acquirer.stopped is True
+    assert fake.acquirer.destroyed is True
+    assert fake.reset_called is True
+    assert adapter.is_connected() is False
+
+
+@pytest.mark.parametrize("failure", ["stop", "destroy", "reset"])
+def test_genicam_adapter_attempts_all_close_steps_after_cleanup_failure(
+    tmp_path, monkeypatch, failure
+):
+    cti = tmp_path / "vendor.cti"
+    cti.write_bytes(b"fake-cti")
+    _install_fake_harvester(
+        monkeypatch,
+        _component(),
+        **{f"fail_{failure}": True},
+    )
+
+    adapter = GenICamCameraAdapter(cti, "CAM-001")
+    adapter.open()
+    fake = _FakeHarvester.last_instance
+
+    with pytest.raises(CameraError, match="GenICam cleanup failed"):
+        adapter.close()
+
+    assert fake.acquirer.stopped is True
+    assert fake.acquirer.destroyed is True
+    assert fake.reset_called is True
     assert adapter.is_connected() is False

@@ -434,6 +434,7 @@ def _predict_coco(model, loader, device):
                 targets.append({
                     "boxes": target["boxes"].detach().cpu().numpy().astype(np.float64),
                     "labels": target["labels"].detach().cpu().numpy().astype(np.int64),
+                    "iscrowd": target["iscrowd"].detach().cpu().numpy().astype(np.int64),
                 })
     return predictions, targets
 
