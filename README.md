@@ -168,3 +168,8 @@ Measured operating-point output power is computed as V × I with propagated unce
 ## Phase 11 — Durable capture runtime
 
 CaptureRuntime persists source images and metadata before queue admission, uses a bounded processing queue, records backpressure explicitly, and drains pending diagnostic work on shutdown. File-batch mode is available through scripts/run_capture_runtime.py. Real hardware trigger and sensor-side buffering still require HIL validation.
+
+
+## Dataset-last installation policy
+
+The selected local dataset paths are defined in configs/datasets/local_layout.yaml and documented in docs/datasets/final_local_layout.md. ELPV is used for Phase 5, MSPS is shared by Phase 6 detection and Phase 7 segmentation, and SUPSI is limited to protocol-specific electrical proof-of-concept. Run scripts/preflight_datasets.py after placing local data; it never downloads or modifies datasets.

@@ -1,0 +1,55 @@
+version: 1
+raw_data_root: data/raw
+datasets:
+  elpv:
+    path: data/raw/elpv
+    required_for_full_run: true
+    licence: CC-BY-NC-SA-4.0-non-commercial
+    expected_samples: 2624
+    annotations: labels.csv
+    consumers: [phase5]
+    semantics: cell_severity_proxy_not_defect_type
+  msps:
+    path: data/raw/msps
+    required_for_full_run: true
+    licence: CC-BY-4.0
+    expected_split: {train: 1000, test: 500}
+    layout:
+      train_images: train/images
+      train_masks: train/masks
+      test_images: test/images
+      test_masks: test/masks
+    consumers: [phase6_detection, phase7_segmentation]
+    semantics: binary_defect_region
+  supsi:
+    path: data/raw/supsi
+    required_for_full_run: true
+    licence: CC-BY-4.0
+    expected_measurement_sets: 84
+    expected_physical_cells: 2
+    layout:
+      measurements: data/ELPV_DATA_SMALL.CSV
+      el_images: images/EL
+      bw_images: images/BW
+      hdr_images: images/HDR
+    consumers: [phase10_measured_power_proof_of_concept]
+    semantics: protocol_bound_measurements_not_independent_specimens
+  camera_reference:
+    path: data/local/phase4.3/camera-a
+    required_for_full_run: false
+    files: [quality_reference_manifest.json, imaging_reference_manifest.json]
+    consumers: [phase4_3_calibration_and_reference_acceptance]
+  topology_annotations:
+    path: data/annotations/topology
+    required_for_full_run: false
+    files: [manifest.json]
+    consumers: [phase9_reviewed_topology_candidates]
+  electrical_measurement_pairs:
+    path: data/annotations/electrical
+    required_for_full_run: false
+    files: [measurement_pairs.json]
+    consumers: [phase10_measured_comparison]
+excluded_until_approval:
+  pvel_ad: written_access_and_licence_clearance_required
+  ucf_el_defect: licence_and_schema_review_required
+  benchmarkelimages: dated_version_and_licence_review_required

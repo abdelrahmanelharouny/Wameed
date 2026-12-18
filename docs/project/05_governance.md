@@ -147,3 +147,15 @@ OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical 
 - Per-capture source, metadata, result/error and lifecycle status are durable; append-only event log is fsynced.
 - Shutdown must drain diagnostic jobs; silent cancellation is disabled.
 - Real camera trigger gating, sensor-side buffering and throughput acceptance remain hardware-in-the-loop requirements.
+
+
+---
+
+## 16. Dataset-last local installation contract (2026-12-18)
+
+- The selected local dataset locations are frozen in configs/datasets/local_layout.yaml and docs/datasets/final_local_layout.md.
+- The first consolidated research run requires ELPV (Phase 5), MSPS (Phases 6–7), and SUPSI (protocol-specific measured-power proof-of-concept).
+- MSPS is reused for detection and segmentation to avoid duplicating data sources.
+- Camera-reference capture manifests, reviewed topology annotations and electrical comparison pairs remain separate optional evidence inputs, each with an explicit schema.
+- PVEL-AD remains excluded until written access/licence clearance. UCF-EL-Defect and BenchmarkELimages remain excluded until licence/schema review.
+- Preflight checks local files only. It never downloads, modifies or adds datasets to Git.
