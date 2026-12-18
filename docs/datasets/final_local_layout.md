@@ -17,9 +17,10 @@ This is the one source of truth for placing the selected datasets. The applicati
             images/
             masks/
         supsi/
-          data/
-            ELPV_DATA_SMALL.CSV
-          images/
+          PV_EL_HDR_BW_Test_DB/
+            data/
+              ELPV_DATA_SMALL.CSV
+            images/
             EL/
             BW/
             HDR/
@@ -66,7 +67,7 @@ Download the release linked from DOI 10.5281/zenodo.21549573 and extract into th
 
 ## Place SUPSI
 
-Download the official archive from Mendeley DOI 10.17632/pxyzzkbs4b.1 and extract its contents directly into data/raw/supsi/. The adapter expects data/ELPV_DATA_SMALL.CSV and images/EL, images/BW, images/HDR. The dataset's 84 sets represent repeated states from two physical cells; this is a narrow protocol-specific proof-of-concept, not a population benchmark.
+Download the official archive from Mendeley DOI 10.17632/pxyzzkbs4b.1 and extract the dataset so its root is data/raw/supsi/PV_EL_HDR_BW_Test_DB/. The adapter expects data/ELPV_DATA_SMALL.CSV and images/EL, images/BW, images/HDR. The dataset's 84 sets represent repeated states from two physical cells; this is a narrow protocol-specific proof-of-concept, not a population benchmark.
 
 ## Optional camera and annotation evidence
 
@@ -78,4 +79,12 @@ Run this after placing the datasets:
 
     python scripts/preflight_datasets.py
 
-This command does not download, move, rewrite, or commit datasets. It checks required ELPV/MSPS/SUPSI adapters and reports optional evidence separately. The full one-shot run is exposed through scripts/run_wameed_all.py once the consolidated workflow is complete.
+This command does not download, move, rewrite, or commit datasets. It checks required ELPV/MSPS/SUPSI adapters and reports optional evidence separately. The one-shot run is available through scripts/run_wameed_all.py after all required local datasets pass preflight.
+
+## One-shot run
+
+    python scripts/preflight_datasets.py
+    python scripts/run_wameed_all.py --preflight-only
+    python scripts/run_wameed_all.py --device auto
+
+The runner executes the configured software workflows in dependency order and records each command, log, skipped evidence gate, and failure under model_artifacts/full_runs/<run-id>/. It does not download or modify source datasets.

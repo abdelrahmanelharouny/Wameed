@@ -104,7 +104,7 @@ def check_dataset_readiness(
             expected_layout="msps/train|test/images and msps/train|test/masks",
         ))
 
-    supsi_root = root / "supsi"
+    supsi_root = root / "supsi" / "PV_EL_HDR_BW_Test_DB"
     try:
         samples = SUPSIDatasetAdapter(supsi_root).load()
         bw_complete = sum(sample.metadata.get("bw_image_path") is not None for sample in samples)
@@ -128,12 +128,12 @@ def check_dataset_readiness(
             hdr_images=hdr_complete,
             licence="CC BY 4.0",
             task="protocol-bound measured electrical metadata; not an independent specimen benchmark",
-            expected_layout="supsi/data/ELPV_DATA_SMALL.CSV and sup si/images/{EL,BW,HDR}",
+            expected_layout="supsi/PV_EL_HDR_BW_Test_DB/data/ELPV_DATA_SMALL.CSV and images/{EL,BW,HDR}",
         ))
     except Exception as exc:
         entries.append(_entry(
             "supsi", supsi_root, "MISSING_OR_INVALID", str(exc),
-            expected_layout="supsi/data/ELPV_DATA_SMALL.CSV and sup si/images/{EL,BW,HDR}",
+            expected_layout="supsi/PV_EL_HDR_BW_Test_DB/data/ELPV_DATA_SMALL.CSV and images/{EL,BW,HDR}",
         ))
 
     optional_specs = (

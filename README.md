@@ -173,3 +173,14 @@ CaptureRuntime persists source images and metadata before queue admission, uses 
 ## Dataset-last installation policy
 
 The selected local dataset paths are defined in configs/datasets/local_layout.yaml and documented in docs/datasets/final_local_layout.md. ELPV is used for Phase 5, MSPS is shared by Phase 6 detection and Phase 7 segmentation, and SUPSI is limited to protocol-specific electrical proof-of-concept. Run scripts/preflight_datasets.py after placing local data; it never downloads or modifies datasets.
+
+
+## Consolidated dataset-last execution
+
+The required local dataset locations are fixed in configs/datasets/local_layout.yaml and documented in docs/datasets/final_local_layout.md. Place ELPV, MSPS and SUPSI locally, then run:
+
+    python scripts/preflight_datasets.py
+    python scripts/run_wameed_all.py --preflight-only
+    python scripts/run_wameed_all.py --device auto
+
+The full-run command validates all required local datasets before training. It then runs ELPV audit/splits and Phase 5 classification + acceptance, MSPS Phase 6 detection and Phase 7 segmentation, Phase 8 geometry summaries, and Phase 11 file-based imaging runtime. Phase 4.3 camera-reference processing and Phase 9/10 evidence analysis run when their separate optional manifests are present. Logs and a run manifest are stored under model_artifacts/full_runs/<run-id>/. No dataset files or trained weights are committed.

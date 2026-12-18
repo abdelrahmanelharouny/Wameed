@@ -22,7 +22,7 @@ datasets:
     consumers: [phase6_detection, phase7_segmentation]
     semantics: binary_defect_region
   supsi:
-    path: data/raw/supsi
+    path: data/raw/supsi/PV_EL_HDR_BW_Test_DB
     required_for_full_run: true
     licence: CC-BY-4.0
     expected_measurement_sets: 84

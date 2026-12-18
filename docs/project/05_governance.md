@@ -159,3 +159,15 @@ OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical 
 - Camera-reference capture manifests, reviewed topology annotations and electrical comparison pairs remain separate optional evidence inputs, each with an explicit schema.
 - PVEL-AD remains excluded until written access/licence clearance. UCF-EL-Defect and BenchmarkELimages remain excluded until licence/schema review.
 - Preflight checks local files only. It never downloads, modifies or adds datasets to Git.
+
+
+---
+
+## 17. Consolidated dataset-last execution workflow (2026-12-18)
+
+- Required local sources are ELPV, MSPS and SUPSI at the exact paths in configs/datasets/local_layout.yaml.
+- One-shot execution stops before training if any required adapter, sample count, image/mask pairing, dimensions or exact-image split check fails.
+- The run executes ELPV audit and leakage-safe split generation; Phase 5 HOG-SVM/ResNet-18 and evidence validation; Phase 6 MSPS detection; Phase 7 MSPS segmentation; Phase 8 geometry summaries; and Phase 11 file-mode imaging.
+- Phase 4.3 camera calibration/reference validation and Phase 9/10 evidence analysis are conditional on independent manifests and review requirements.
+- Each step writes a log and status record under the full-run directory. The root run manifest records completed, failed and skipped steps.
+- The workflow is dataset-last: no training occurs until preflight passes, and no dataset download is performed by the application.
