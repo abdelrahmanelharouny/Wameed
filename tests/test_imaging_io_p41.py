@@ -55,7 +55,7 @@ def test_black_level_correction_recorded():
     assert g[0, 0] == 0                      # below black level -> clipped to 0
     assert rec["clipped_low_pixels"] >= 1
     assert rec["policy"]["black_level"] == 1500
-    assert img[0, 1] * 255 / (65535 - 1500) - g[0, 1] < 1.0
+    assert int(img[0, 1]) * 255 / (65535 - 1500) - int(g[0, 1]) < 1.0
 
 
 def test_white_level_clipping_and_saturation_preserved():
@@ -176,7 +176,9 @@ def test_bit_depth_semantics_decomposed():
 def test_native_16bit_file_load_preserves_dtype(tmp_path):
     p = tmp_path / "native16.png"
     arr = np.tile(np.linspace(100, 60000, 64, dtype=np.uint16), (64, 1))
-    Image.fromarray(arr, mode="I;16").save(p)
+    # Let Pillow infer the native 16-bit grayscale mode from the uint16 array;
+    # passing an explicit mode is rejected by newer Pillow releases.
+    Image.fromarray(arr).save(p)
     v = load_image(p)
     assert v.provenance.native_dtype == "uint16"
     assert v.provenance.bits_per_channel == 16
