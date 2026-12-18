@@ -88,3 +88,126 @@ This command does not download, move, rewrite, or commit datasets. It checks req
     python scripts/run_wameed_all.py --device auto
 
 The runner executes the configured software workflows in dependency order and records each command, log, skipped evidence gate, and failure under model_artifacts/full_runs/<run-id>/. It does not download or modify source datasets.
+
+
+## Additional local evidence for Phases 6, 8, 9 and 10
+
+These inputs stay outside Git under data/ and remain optional during the first dataset placement. If supplied, preflight validates the declared schemas before the runner consumes them.
+
+    data/
+      annotations/
+        detection/
+          train/
+            images/
+            instances.json
+          test/
+            images/
+            instances.json
+        topology/
+          manifest.json
+          samples/
+            <sample-id>_fingers.png
+            <sample-id>_busbars.png
+            <sample-id>_reviewed_interruption.png
+        electrical/
+          measurement_pairs.json
+          power_loss_calibration.json
+      local/
+        phase8/
+          calibration_control_points.json
+          cell_grid.json
+
+### Phase 6 reviewed multi-class boxes
+
+The COCO train and test manifests are separate. Every image entry must include a stable specimen_group identifying the physical cell/module, not a crop name. A physical specimen must not occur in both train/validation and held-out test. The required categories are:
+
+| COCO category | Annotation meaning |
+|---|---|
+| micro_crack | Visible linear fissure within the cell area; annotate the instance/branch consistently with the annotation guide. |
+| finger_interruption | A visibly interrupted or missing finger-metallization segment. |
+| busbar_defect | Visible break, interruption or physical defect in a busbar region. |
+| dark_inactive_region | A dark region judged by a reviewer to be a visual defect candidate; this is not electrical proof of an inactive region. |
+
+COCO bbox values use [x, y, width, height] in pixels. Keep category IDs stable in both manifests. Use human review and record image provenance. Do not convert an MSPS binary defect-region mask into subtype labels automatically. The training command requires the declared categories and at least three distinct specimen groups in the training pool; the held-out test manifest must contain every class and have no specimen overlap.
+
+Run:
+
+    python scripts/train_phase6_multiclass_coco.py --train-images data/annotations/detection/train/images --train-annotations data/annotations/detection/train/instances.json --test-images data/annotations/detection/test/images --test-annotations data/annotations/detection/test/instances.json
+
+The report includes per-class AP50/AP50:95 and recall for small, medium and large ground-truth boxes using pixel-area bands (<32², 32²–96², >=96²). The size-binned recall is supplementary; elongated cracks need class-wise AP review because box area alone may not characterize their difficulty.
+
+### Phase 8 physical calibration
+
+calibration_control_points.json must contain independently measured points on a planar reference target in the same imaging plane as the masks. Include at least four non-collinear fit points and four independent check points:
+
+    {
+      "pixel_points": [[100,100], [900,100], [900,700], [100,700]],
+      "physical_points_mm": [[0,0], [200,0], [200,150], [0,150]],
+      "check_pixel_points": [[300,250], [700,250], [700,550], [300,550]],
+      "check_physical_points_mm": [[50,37.5], [150,37.5], [150,112.5], [50,112.5]],
+      "image_shape_hw": [800, 1000],
+      "source_image_sha256": "<sha256-of-the-calibration-reference-image>",
+      "reference_description": "traceable planar fiducial target with 200 x 150 mm measured dimensions",
+      "coordinate_frame": "module_plane_mm",
+      "max_rms_error_mm": 0.5,
+      "max_check_error_mm": 0.75,
+      "target_uncertainty_mm": 0.1
+    }
+
+The numbers are a format example only; replace them with measurements from the real target. Never derive physical size from the image itself. The calibration artifact records fit/check residuals, source image digest, homography and a record-integrity digest.
+
+Optional cell_grid.json maps module-plane coordinates into row/column cell IDs:
+
+    {
+      "origin_x_mm": 0.0,
+      "origin_y_mm": 0.0,
+      "columns": 6,
+      "rows": 10,
+      "cell_width_mm": 156.75,
+      "cell_height_mm": 156.75,
+      "gap_x_mm": 2.0,
+      "gap_y_mm": 2.0,
+      "module_id": "module-001"
+    }
+
+Run calibration and mask measurement:
+
+    python scripts/calibrate_phase8.py data/local/phase8/calibration_control_points.json
+    python scripts/measure_phase8_masks.py --experiment-dir <selected-phase7-run> --calibration model_artifacts/phase8/calibration.json --cell-grid data/local/phase8/cell_grid.json --output model_artifacts/phase8/geometry.json
+
+The calibrated area/perimeter/skeleton length and cell assignment are visual geometry. No Phase 8 output is called electrically inactive area or power loss without separate evidence.
+
+### Phase 10 paired power-loss calibration input
+
+power_loss_calibration.json uses schema wameed.power-loss-calibration-input.v1 and contains a samples array. Every row represents a reference/damaged pair from the same physical specimen and same condition. Required fields:
+
+- specimen_id, measurement_id
+- reference_power_w, observed_power_w
+- reference_uncertainty_w, observed_uncertainty_w
+- reference_protocol_id, observed_protocol_id
+- reference_instrument_calibration_id, observed_instrument_calibration_id
+- features: defect_area_fraction, crack_length_mm_per_cell_diagonal, interrupted_finger_fraction, disconnected_finger_fraction, busbar_discontinuity_count
+
+All rows in one calibration set must use one protocol, one measurement condition and one instrument calibration. Feature values must come from the same specimen/condition's reviewed Phase 8/9 evidence; a generic MSPS binary defect mask must not be re-labelled as a crack or an electrical interruption. Prediction calls must repeat the exact protocol and instrument-calibration IDs, and must use a condition ID that appeared in the calibrated paired samples. The workflow requires at least eight independent physical specimens, a full-rank visual-feature design and at least two held-out specimens. Splitting is by specimen_id, not by image or repeated state. Eight is a minimum software gate, not a claim of statistical sufficiency for every study.
+
+Run:
+
+    python scripts/preflight_datasets.py --require-power-loss-calibration
+    python scripts/calibrate_phase10_power_model.py data/annotations/electrical/power_loss_calibration.json
+
+SUPSI remains a descriptive two-cell proof-of-concept. Its repeated measurement sets do not satisfy the independent-specimen requirement and must not train a generalizable model.
+
+### Phase 11 real GenICam camera
+
+Install the optional camera adapter and configure the vendor CTI producer file and camera serial:
+
+    pip install -e ".[genicam,imaging]"
+    $env:WAMEED_GENICAM_CTI = "C:\path\to\vendor.cti"
+    $env:WAMEED_GENICAM_SERIAL = "CAMERA-SERIAL"
+    python scripts/run_genicam_capture.py --captures 10 --config configs/imaging/elpv.yaml
+
+The generic adapter accepts unpacked Mono8 and Mono16 only. Packed/Bayer formats and padded rows are rejected deliberately instead of being reinterpreted. The hardware-in-the-loop test is:
+
+    pytest -q tests/test_phase11_genicam_hil.py
+
+The test skips unless both GenICam environment variables point to a real device on that host. A successful run validates the specific camera/CTI/configuration path only. Sustained throughput, trigger timing, exposure repeatability, thermal behavior and production reliability need a device-specific acceptance campaign.

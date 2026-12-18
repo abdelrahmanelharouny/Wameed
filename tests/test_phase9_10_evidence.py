@@ -12,6 +12,7 @@ from wameed.electrical.evidence import (
     compare_electrical_manifest,
     evaluate_topology_manifest,
 )
+from wameed.electrical.power import ElectricalMeasurement, compare_measured_power
 
 
 def _sha(path):
@@ -93,3 +94,20 @@ def test_electrical_pair_manifest_runs_matched_comparison(tmp_path):
     report = compare_electrical_manifest(path, tmp_path / "out.json")
     assert report["pair_count"] == 1
     assert report["results"][0]["comparison"]["reference_minus_observed_output_power_w"] == pytest.approx(3.8)
+
+
+def test_measured_power_rejects_self_comparison():
+    measurement = ElectricalMeasurement(
+        measurement_id="same-reading",
+        specimen_id="cell-1",
+        condition_id="STC",
+        protocol_id="protocol-v1",
+        instrument_calibration_id="meter-cal-1",
+        timestamp_utc="2026-12-18T10:00:00Z",
+        voltage_v=10.0,
+        current_a=2.0,
+        voltage_uncertainty_v=0.01,
+        current_uncertainty_a=0.01,
+    )
+    with pytest.raises(ValueError, match="distinct measurement_id"):
+        compare_measured_power(measurement, measurement)

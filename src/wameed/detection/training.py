@@ -410,3 +410,320 @@ def run_phase6_msps_experiment(
     _write_json(output / "experiment_record.json", run_record)
     (output / "MODEL_CARD.md").write_text(_model_card(run_record), encoding="utf-8")
     return run_record
+
+
+def _coco_collate(batch):
+    images, targets = zip(*batch)
+    return list(images), list(targets)
+
+
+def _predict_coco(model, loader, device):
+    import torch
+
+    model.eval()
+    predictions, targets = [], []
+    with torch.no_grad():
+        for images, target_batch in loader:
+            outputs = model([image.to(device) for image in images])
+            for output, target in zip(outputs, target_batch):
+                predictions.append({
+                    "boxes": output["boxes"].detach().cpu().numpy().astype(np.float64),
+                    "scores": output["scores"].detach().cpu().numpy().astype(np.float64),
+                    "labels": output["labels"].detach().cpu().numpy().astype(np.int64),
+                })
+                targets.append({
+                    "boxes": target["boxes"].detach().cpu().numpy().astype(np.float64),
+                    "labels": target["labels"].detach().cpu().numpy().astype(np.int64),
+                })
+    return predictions, targets
+
+
+def run_phase6_multiclass_coco_experiment(
+    *,
+    train_images: str | Path,
+    train_annotations: str | Path,
+    test_images: str | Path,
+    test_annotations: str | Path,
+    output_dir: str | Path,
+    seed: int = 42,
+    validation_fraction: float = 0.20,
+    batch_size: int = 2,
+    epochs: int = 20,
+    learning_rate: float = 0.002,
+    min_size: int = 640,
+    max_size: int = 960,
+    device: str = "auto",
+) -> dict:
+    """Train multi-class PV EL detection with specimen-disjoint validation/test."""
+    from datetime import datetime, timezone
+
+    from .coco import (
+        COCOBBoxDataset,
+        evaluate_multiclass_detection,
+        split_by_specimen_group,
+    )
+
+    if batch_size < 1 or epochs < 1 or learning_rate <= 0:
+        raise ValueError("batch_size, epochs and learning_rate must be positive")
+    if min_size < 64 or max_size < min_size:
+        raise ValueError("invalid Faster R-CNN resize bounds")
+    import torch
+    from torch.utils.data import DataLoader, Subset
+
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    torch.use_deterministic_algorithms(True, warn_only=True)
+    if device == "auto":
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device.startswith("cuda") and not torch.cuda.is_available():
+        raise RuntimeError("CUDA was requested but is not available")
+    torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
+
+    started = time.perf_counter()
+    train_pool = COCOBBoxDataset(train_images, train_annotations)
+    test_set = COCOBBoxDataset(test_images, test_annotations)
+    if train_pool.class_names != test_set.class_names:
+        raise ValueError(
+            "train/test COCO class taxonomies differ: "
+            f"{train_pool.class_names} != {test_set.class_names}"
+        )
+    train_indices, validation_indices, train_groups, validation_groups = (
+        split_by_specimen_group(
+            train_pool, seed=seed, validation_fraction=validation_fraction
+        )
+    )
+    test_groups = sorted(set(test_set.specimen_groups))
+    overlap = (set(train_groups) | set(validation_groups)) & set(test_groups)
+    if overlap:
+        raise ValueError(
+            "physical specimen groups overlap between train/validation and held-out test: "
+            f"{sorted(overlap)}"
+        )
+    missing_test_classes = [
+        name for name, count in test_set.category_counts.items() if count == 0
+    ]
+    if missing_test_classes:
+        raise ValueError(
+            "held-out test must contain ground truth for every declared class; "
+            f"missing annotations for {missing_test_classes}"
+        )
+
+    pin_memory = device.startswith("cuda")
+    train_loader = DataLoader(
+        Subset(train_pool, train_indices),
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=0,
+        collate_fn=_coco_collate,
+        pin_memory=pin_memory,
+    )
+    validation_loader = DataLoader(
+        Subset(train_pool, validation_indices),
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=0,
+        collate_fn=_coco_collate,
+        pin_memory=pin_memory,
+    )
+    test_loader = DataLoader(
+        test_set,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=0,
+        collate_fn=_coco_collate,
+        pin_memory=pin_memory,
+    )
+
+    class_names = train_pool.class_names
+    model = build_faster_rcnn(
+        num_classes=len(class_names) + 1,
+        min_size=min_size,
+        max_size=max_size,
+    ).to(device)
+    optimizer = torch.optim.SGD(
+        [parameter for parameter in model.parameters() if parameter.requires_grad],
+        lr=learning_rate,
+        momentum=0.9,
+        weight_decay=0.0005,
+    )
+    scheduler = torch.optim.lr_scheduler.StepLR(
+        optimizer, step_size=max(1, epochs // 3), gamma=0.2
+    )
+
+    root = Path(output_dir).expanduser().resolve()
+    run_id = datetime.now(timezone.utc).strftime("run_%Y%m%dT%H%M%S_%fZ")
+    run_dir = root / run_id
+    run_dir.mkdir(parents=True, exist_ok=False)
+
+    split_payload = {
+        "schema_version": "wameed.phase6-specimen-split.v1",
+        "seed": seed,
+        "validation_fraction": validation_fraction,
+        "train_specimen_groups": train_groups,
+        "validation_specimen_groups": validation_groups,
+        "test_specimen_groups": test_groups,
+        "specimen_group_disjoint": True,
+        "train_sample_ids": [
+            train_pool.images[index]["id"] for index in train_indices
+        ],
+        "validation_sample_ids": [
+            train_pool.images[index]["id"] for index in validation_indices
+        ],
+        "test_sample_ids": [record["id"] for record in test_set.images],
+    }
+    split_bytes = json.dumps(split_payload, indent=2, sort_keys=True).encode("utf-8")
+    split_payload["manifest_sha256"] = _sha256_bytes(split_bytes)
+    _write_json(run_dir / "split_manifest.json", split_payload)
+
+    best_metric = -1.0
+    best_epoch = 0
+    best_state = None
+    history = []
+    checkpoint_path = run_dir / "best_model.pth"
+    for epoch in range(1, epochs + 1):
+        model.train()
+        losses = []
+        for images, target_batch in train_loader:
+            images = [image.to(device) for image in images]
+            device_targets = _to_device_targets(target_batch, device)
+            loss_dict = model(images, device_targets)
+            loss = sum(loss_dict.values())
+            if not torch.isfinite(loss):
+                raise RuntimeError(f"non-finite multi-class detection loss at epoch {epoch}")
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=10.0)
+            optimizer.step()
+            losses.append(float(loss.detach().cpu()))
+        scheduler.step()
+
+        validation_predictions, validation_targets = _predict_coco(
+            model, validation_loader, device
+        )
+        validation_metrics = evaluate_multiclass_detection(
+            validation_predictions, validation_targets, class_names
+        )
+        macro_ap = validation_metrics["macro_AP50"]
+        if macro_ap is None:
+            raise RuntimeError("validation partition contains no annotated defect classes")
+        history.append({
+            "epoch": epoch,
+            "mean_training_loss": float(np.mean(losses)),
+            "validation_macro_AP50": float(macro_ap),
+            "validation_macro_AP50_95": validation_metrics["macro_AP50_95"],
+        })
+        if macro_ap > best_metric:
+            best_metric = float(macro_ap)
+            best_epoch = epoch
+            best_state = {
+                key: value.detach().cpu().clone()
+                for key, value in model.state_dict().items()
+            }
+            temporary = checkpoint_path.with_suffix(".pth.tmp")
+            torch.save({
+                "state_dict": best_state,
+                "architecture": "FasterRCNN-ResNet50-FPN",
+                "class_names": list(class_names),
+                "epoch": epoch,
+                "seed": seed,
+                "validation_macro_AP50": best_metric,
+                "split_manifest_sha256": split_payload["manifest_sha256"],
+            }, temporary)
+            os.replace(temporary, checkpoint_path)
+        if device.startswith("cuda"):
+            torch.cuda.synchronize()
+
+    if best_state is None:
+        raise RuntimeError("multi-class detection did not produce a validation checkpoint")
+    model.load_state_dict(best_state)
+    validation_predictions, validation_targets = _predict_coco(
+        model, validation_loader, device
+    )
+    validation_metrics = evaluate_multiclass_detection(
+        validation_predictions, validation_targets, class_names
+    )
+    # The held-out specimen groups are evaluated only after checkpoint freeze.
+    test_predictions, test_targets = _predict_coco(model, test_loader, device)
+    test_metrics = evaluate_multiclass_detection(test_predictions, test_targets, class_names)
+
+    prediction_rows = []
+    for record, prediction in zip(test_set.images, test_predictions):
+        prediction_rows.append({
+            "image_id": record["id"],
+            "file_name": record["file_name"],
+            "specimen_group": record["specimen_group"],
+            "boxes_xyxy": np.asarray(prediction["boxes"]).round(3).tolist(),
+            "scores": np.asarray(prediction["scores"]).round(6).tolist(),
+            "labels": np.asarray(prediction["labels"]).astype(int).tolist(),
+        })
+    _write_json(run_dir / "test_predictions.json", {"predictions": prediction_rows})
+    _write_json(run_dir / "training_history.json", {"history": history})
+    _write_json(run_dir / "validation_metrics.json", validation_metrics)
+    _write_json(run_dir / "test_metrics.json", test_metrics)
+
+    record = {
+        "experiment_version": "phase6.multiclass.1.0",
+        "code_commit": _code_commit(),
+        "dataset": {
+            "training_images": len(train_pool),
+            "held_out_test_images": len(test_set),
+            "class_names": list(class_names),
+            "train_annotation_counts": train_pool.category_counts,
+            "test_annotation_counts": test_set.category_counts,
+            "group_disjoint": True,
+            "train_specimen_groups": train_groups,
+            "validation_specimen_groups": validation_groups,
+            "test_specimen_groups": test_groups,
+            "split_manifest_sha256": split_payload["manifest_sha256"],
+            "annotation_source": "human-reviewed COCO instance bounding boxes",
+        },
+        "model": {
+            "architecture": "Faster R-CNN ResNet-50 FPN",
+            "initialization": "random; pretrained weights disabled",
+            "classes": list(class_names),
+            "anchor_sizes": [[4, 8, 16, 32, 64], [8, 16, 32, 64, 128],
+                             [16, 32, 64, 128, 256], [32, 64, 128, 256, 512],
+                             [64, 128, 256, 512, 1024]],
+            "small_object_metrics": "ground-truth box-area recall at IoU 0.50",
+        },
+        "training": {
+            "seed": seed,
+            "epochs_requested": epochs,
+            "epochs_completed": len(history),
+            "best_epoch": best_epoch,
+            "batch_size": batch_size,
+            "learning_rate": learning_rate,
+            "optimizer": "SGD momentum=0.9 weight_decay=0.0005",
+            "device": device,
+        },
+        "selection": {
+            "metric": "validation macro AP50 over classes with validation ground truth",
+            "test_used_for_selection": False,
+            "held_out_specimen_groups_evaluated_once": True,
+        },
+        "validation": validation_metrics,
+        "test": test_metrics,
+        "artifacts": {
+            "checkpoint": "best_model.pth",
+            "split_manifest": "split_manifest.json",
+            "predictions": "test_predictions.json",
+            "model_card": "MODEL_CARD.md",
+        },
+        "wall_clock_seconds": time.perf_counter() - started,
+        "artifact_directory": str(run_dir),
+    }
+    _write_json(run_dir / "experiment_record.json", record)
+    (run_dir / "MODEL_CARD.md").write_text(
+        "# Phase 6 Multi-class PV EL Detector\\n\\n"
+        "**Data contract:** human-reviewed COCO instance boxes with specimen-group IDs.\\n\\n"
+        f"**Classes:** {', '.join(class_names)}.\\n\\n"
+        f"**Held-out metrics:**\\n\\n{json.dumps(test_metrics, indent=2, sort_keys=True)}\\n\\n"
+        "Small/medium/large recall uses COCO-style box-area thresholds and must be "
+        "reviewed alongside class-wise AP, especially for elongated cracks.\\n\\n"
+        "This result is not a claim of electrical continuity or power loss.\\n",
+        encoding="utf-8",
+    )
+    return record

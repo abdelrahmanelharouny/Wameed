@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from ..common import write_json
-from .connectivity import analyze_topology
+from .graph import analyze_conductor_graph
 from .power import ElectricalMeasurement, compare_measured_power
 
 
@@ -60,8 +60,8 @@ def _read_mask(path: Path) -> np.ndarray:
         raise EvidenceManifestError(f"cannot decode annotation mask {path}: {exc}") from exc
 
 
-def evaluate_topology_manifest(manifest_path: str | Path, output_path: str | Path) -> dict:
-    """Evaluate separately reviewed finger/busbar masks; never assert electrical state."""
+def validate_topology_manifest(manifest_path: str | Path) -> dict:
+    """Validate and evaluate reviewed finger/busbar masks without writing an artifact."""
     root, manifest = _load_manifest(
         manifest_path, "wameed.topology-annotations.v1"
     )
@@ -95,7 +95,7 @@ def evaluate_topology_manifest(manifest_path: str | Path, output_path: str | Pat
                 root, item.get("reviewed_interruption_mask"),
                 item.get("reviewed_interruption_mask_sha256"), "reviewed interruption mask"
             )
-        result = analyze_topology(
+        result = analyze_conductor_graph(
             _read_mask(finger_path),
             _read_mask(busbar_path),
             reviewed_interruption_mask=(
@@ -117,12 +117,18 @@ def evaluate_topology_manifest(manifest_path: str | Path, output_path: str | Pat
         "c06_asserted": False,
         "results": results,
     }
+    return report
+
+
+def evaluate_topology_manifest(manifest_path: str | Path, output_path: str | Path) -> dict:
+    """Evaluate separately reviewed finger/busbar masks; never assert electrical state."""
+    report = validate_topology_manifest(manifest_path)
     write_json(output_path, report, allow_nan=False)
     return report
 
 
-def compare_electrical_manifest(manifest_path: str | Path, output_path: str | Path) -> dict:
-    """Compare explicitly paired electrical operating points with matched provenance."""
+def validate_electrical_manifest(manifest_path: str | Path) -> dict:
+    """Validate paired electrical operating points without writing an artifact."""
     _, manifest = _load_manifest(
         manifest_path, "wameed.electrical-measurement-pairs.v1"
     )
@@ -151,5 +157,12 @@ def compare_electrical_manifest(manifest_path: str | Path, output_path: str | Pa
         "visual_power_model_enabled": False,
         "results": results,
     }
+    return report
+
+
+
+def compare_electrical_manifest(manifest_path: str | Path, output_path: str | Path) -> dict:
+    """Compare explicitly paired electrical operating points with matched provenance."""
+    report = validate_electrical_manifest(manifest_path)
     write_json(output_path, report, allow_nan=False)
     return report

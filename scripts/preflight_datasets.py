@@ -15,6 +15,8 @@ def main() -> int:
     parser.add_argument("--require-camera-reference", action="store_true")
     parser.add_argument("--require-topology-annotations", action="store_true")
     parser.add_argument("--require-electrical-pairs", action="store_true")
+    parser.add_argument("--require-detection-annotations", action="store_true")
+    parser.add_argument("--require-power-loss-calibration", action="store_true")
     parser.add_argument(
         "--output",
         type=Path,
@@ -26,6 +28,8 @@ def main() -> int:
         require_camera_reference=args.require_camera_reference,
         require_topology_annotations=args.require_topology_annotations,
         require_electrical_pairs=args.require_electrical_pairs,
+        require_detection_annotations=args.require_detection_annotations,
+        require_power_loss_calibration=args.require_power_loss_calibration,
     )
     write_json(args.output, report, allow_nan=False)
     print(json.dumps({

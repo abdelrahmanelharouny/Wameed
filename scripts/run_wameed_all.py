@@ -58,13 +58,30 @@ def _run_step(name: str, command: list[str], run_dir: Path, records: list[dict])
 
 
 def _phase8_summary(phase7_root: Path, output_path: Path) -> dict:
-    records = sorted(
-        phase7_root.glob("run_*/experiment_record.json"),
-        key=lambda path: path.stat().st_mtime,
-    )
-    if not records:
-        raise RunStepError("Phase 7 finished without an experiment_record.json")
-    run_root = records[-1].parent
+    comparison_path = phase7_root / "comparison.json"
+    selected_model = "unet"
+    if comparison_path.is_file():
+        comparison = json.loads(comparison_path.read_text(encoding="utf-8"))
+        model_records = comparison.get("models", {})
+        eligible = [
+            (name, record) for name, record in model_records.items()
+            if record.get("validation", {}).get("macro_image_dice") is not None
+        ]
+        if not eligible:
+            raise RunStepError("Phase 7 model comparison has no validation score for selection")
+        selected_model, selected_record = max(
+            eligible,
+            key=lambda pair: pair[1]["validation"]["macro_image_dice"],
+        )
+        run_root = Path(selected_record["artifact_directory"]).expanduser().resolve()
+    else:
+        records = sorted(
+            phase7_root.glob("run_*/experiment_record.json"),
+            key=lambda path: path.stat().st_mtime,
+        )
+        if not records:
+            raise RunStepError("Phase 7 finished without an experiment_record.json or comparison.json")
+        run_root = records[-1].parent
     predictions = json.loads(
         (run_root / "test_predictions.json").read_text(encoding="utf-8")
     )
@@ -83,6 +100,7 @@ def _phase8_summary(phase7_root: Path, output_path: Path) -> dict:
     report = {
         "schema_version": "wameed.phase8-geometry-batch.v1",
         "source_phase7_experiment": str(run_root / "experiment_record.json"),
+        "selected_model_by_validation_macro_image_dice": selected_model,
         "sample_count": len(results),
         "physical_calibration_supplied": False,
         "mean_defect_area_pixels": float(np.mean(areas)) if areas else None,
@@ -207,11 +225,39 @@ def main() -> int:
             run_dir, steps,
         )
 
+
+        detection_root = annotation_root / "detection"
+        detection_train_images = detection_root / "train" / "images"
+        detection_train_json = detection_root / "train" / "instances.json"
+        detection_test_images = detection_root / "test" / "images"
+        detection_test_json = detection_root / "test" / "instances.json"
+        if detection_train_json.is_file() and detection_test_json.is_file():
+            _run_step(
+                "phase6_multiclass_detection",
+                [
+                    sys.executable, str(REPO / "scripts/train_phase6_multiclass_coco.py"),
+                    "--train-images", str(detection_train_images),
+                    "--train-annotations", str(detection_train_json),
+                    "--test-images", str(detection_test_images),
+                    "--test-annotations", str(detection_test_json),
+                    "--output-dir", str(run_dir / "phase6_multiclass"),
+                    "--epochs", str(args.phase6_epochs), "--device", args.device,
+                ],
+                run_dir, steps,
+            )
+        else:
+            steps.append({
+                "step": "phase6_multiclass_detection",
+                "status": "SKIPPED_NOT_CONFIGURED",
+                "expected_annotation_root": str(detection_root),
+                "reason": "human-reviewed class annotations are a separate input; MSPS binary masks do not imply defect subtype",
+            })
+
         phase7_root = run_dir / "phase7_msps"
         _run_step(
-            "phase7_segmentation",
+            "phase7_model_comparison",
             [
-                sys.executable, str(REPO / "scripts/train_phase7_msps.py"),
+                sys.executable, str(REPO / "scripts/compare_phase7_models.py"),
                 "--train-images", str(msps_root / "train/images"),
                 "--train-masks", str(msps_root / "train/masks"),
                 "--test-images", str(msps_root / "test/images"),
@@ -221,8 +267,40 @@ def main() -> int:
             ],
             run_dir, steps,
         )
-        _phase8_summary(phase7_root, run_dir / "phase8_geometry_summary.json")
+        phase8_report = _phase8_summary(
+            phase7_root, run_dir / "phase8_geometry_summary.json"
+        )
         steps.append({"step": "phase8_geometry", "status": "COMPLETE"})
+
+        calibration_input = data_root.parent / "local" / "phase8" / "calibration_control_points.json"
+        calibration_output = run_dir / "phase8_calibration.json"
+        if calibration_input.is_file():
+            _run_step(
+                "phase8_planar_calibration",
+                [
+                    sys.executable, str(REPO / "scripts/calibrate_phase8.py"),
+                    str(calibration_input), "--output", str(calibration_output),
+                ],
+                run_dir, steps,
+            )
+            cell_grid = data_root.parent / "local" / "phase8" / "cell_grid.json"
+            phase7_experiment = Path(phase8_report["source_phase7_experiment"]).parent
+            measure_command = [
+                sys.executable, str(REPO / "scripts/measure_phase8_masks.py"),
+                "--experiment-dir", str(phase7_experiment),
+                "--calibration", str(calibration_output),
+                "--output", str(run_dir / "phase8_calibrated_geometry.json"),
+            ]
+            if cell_grid.is_file():
+                measure_command.extend(["--cell-grid", str(cell_grid)])
+            _run_step("phase8_calibrated_geometry", measure_command, run_dir, steps)
+        else:
+            steps.append({
+                "step": "phase8_calibrated_geometry",
+                "status": "SKIPPED_NOT_CONFIGURED",
+                "expected_input": str(calibration_input),
+                "reason": "physical measurements require traceable fit and independent check fiducials",
+            })
 
         if not args.skip_phase4_reference:
             quality = camera_root / "quality_reference_manifest.json"
@@ -272,6 +350,26 @@ def main() -> int:
                     })
             if found:
                 _run_step("phase9_10_evidence", evidence_command, run_dir, steps)
+
+
+        power_loss_input = annotation_root / "electrical" / "power_loss_calibration.json"
+        if power_loss_input.is_file():
+            _run_step(
+                "phase10_power_loss_model_calibration",
+                [
+                    sys.executable, str(REPO / "scripts/calibrate_phase10_power_model.py"),
+                    str(power_loss_input),
+                    "--output", str(run_dir / "phase10_power_loss_calibration.json"),
+                ],
+                run_dir, steps,
+            )
+        else:
+            steps.append({
+                "step": "phase10_power_loss_model_calibration",
+                "status": "SKIPPED_NOT_CONFIGURED",
+                "expected_input": str(power_loss_input),
+                "reason": "requires paired electrical measurements from at least eight independent specimens under one protocol and instrument calibration",
+            })
 
         if not args.skip_phase11_runtime:
             image_count = sum(

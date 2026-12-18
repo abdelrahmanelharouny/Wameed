@@ -16,6 +16,7 @@ from PIL import Image
 
 from .metrics import binary_segmentation_metrics, select_validation_threshold
 from .model import UNet, binary_segmentation_loss
+from .segformer import SegFormerTiny
 from .msps import MSPSMaskDataset
 
 
@@ -118,7 +119,7 @@ def _predict(model, loader, device):
 
 def _model_card(record: dict) -> str:
     return (
-        "# Model Card — Wameed Phase 7 MSPS U-Net\n\n"
+        f'# Model Card — Wameed Phase 7 {record["model"]["architecture"]}\n\n'
         "**Status:** research baseline; results are generated only by an executed local run.\n\n"
         "## Intended use\n\n"
         "Binary pixel-level localization of visible defect regions in MSPS "
@@ -132,7 +133,7 @@ def _model_card(record: dict) -> str:
         "- No group-disjoint claim: module/capture-sequence IDs are not published.\n"
         "- Raw data, manifests and weights stay outside Git.\n\n"
         "## Protocol\n\n"
-        "- Architecture: grayscale U-Net trained from random initialization.\n"
+        f"- Architecture: {record['model']['architecture']} trained from random initialization.\n"
         "- Loss: BCE-with-logits plus soft Dice.\n"
         "- Checkpoint selection: validation macro-image Dice at threshold 0.5.\n"
         "- Operating threshold: selected on validation only after checkpoint freeze.\n"
@@ -163,10 +164,13 @@ def run_phase7_msps_experiment(
     device: str = "auto",
     expected_train_count: int | None = 1000,
     expected_test_count: int | None = 500,
+    architecture: str = "unet",
 ) -> dict:
     """Train on official MSPS train data and evaluate official test once."""
     if batch_size < 1 or epochs < 1 or learning_rate <= 0:
         raise ValueError("batch_size, epochs and learning_rate must be positive")
+    if architecture not in {"unet", "segformer"}:
+        raise ValueError("architecture must be either unet or segformer")
     import torch
 
     _seed_everything(seed)
@@ -215,7 +219,7 @@ def run_phase7_msps_experiment(
         pin_memory=pin_memory,
     )
 
-    model = UNet(in_channels=1, out_channels=1).to(device)
+    model = (UNet(in_channels=1, out_channels=1) if architecture == "unet" else SegFormerTiny()).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
         optimizer, mode="max", factor=0.5, patience=3
@@ -295,7 +299,7 @@ def run_phase7_msps_experiment(
             temporary_checkpoint = best_checkpoint_path.with_suffix(".pth.tmp")
             torch.save({
                 "state_dict": best_state,
-                "architecture": "WameedUNet",
+                "architecture": "WameedUNet" if architecture == "unet" else "WameedSegFormerTiny",
                 "seed": seed,
                 "epoch": epoch,
                 "validation_macro_image_dice_at_0_5": best_dice,
@@ -342,7 +346,7 @@ def run_phase7_msps_experiment(
     _write_json(run_dir / "test_metrics.json", test_metrics)
 
     record = {
-        "experiment_version": "phase7.0.0",
+        "experiment_version": f"phase7.{architecture}.1.0",
         "code_commit": _code_commit(),
         "dataset": {
             "dataset_id": "msps",
@@ -359,7 +363,8 @@ def run_phase7_msps_experiment(
             "split_manifest_sha256": split_payload["manifest_sha256"],
         },
         "model": {
-            "architecture": "Wameed U-Net",
+            "architecture": "Wameed U-Net" if architecture == "unet" else "Wameed SegFormerTiny (MiT-style)",
+            "parameter_count": int(sum(parameter.numel() for parameter in model.parameters())),
             "initialization": "random; no pretrained weights",
             "input_channels": 1,
             "output_channels": 1,
@@ -404,3 +409,102 @@ def run_phase7_msps_experiment(
     _write_json(run_dir / "experiment_record.json", record)
     (run_dir / "MODEL_CARD.md").write_text(_model_card(record), encoding="utf-8")
     return record
+
+
+def run_phase7_model_comparison(
+    *,
+    train_images: str | Path,
+    train_masks: str | Path,
+    test_images: str | Path,
+    test_masks: str | Path,
+    output_dir: str | Path,
+    seed: int = 42,
+    image_size: int = 320,
+    batch_size: int = 4,
+    epochs: int = 20,
+    learning_rate: float = 0.001,
+    device: str = "auto",
+) -> dict:
+    """Run U-Net and SegFormerTiny under identical frozen data-split rules."""
+    root = Path(output_dir).expanduser().resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    shared = {
+        "train_images": train_images,
+        "train_masks": train_masks,
+        "test_images": test_images,
+        "test_masks": test_masks,
+        "seed": seed,
+        "image_size": image_size,
+        "batch_size": batch_size,
+        "epochs": epochs,
+        "learning_rate": learning_rate,
+        "device": device,
+        "expected_train_count": 1000,
+        "expected_test_count": 500,
+    }
+    unet = run_phase7_msps_experiment(
+        **shared, output_dir=root / "unet", architecture="unet"
+    )
+    segformer = run_phase7_msps_experiment(
+        **shared, output_dir=root / "segformer", architecture="segformer"
+    )
+    unet_hash = unet["dataset"]["split_manifest_sha256"]
+    segformer_hash = segformer["dataset"]["split_manifest_sha256"]
+    if unet_hash != segformer_hash:
+        raise RuntimeError("U-Net and SegFormer runs did not use identical split manifests")
+
+    comparison = {
+        "schema_version": "wameed.phase7-model-comparison.v1",
+        "status": "COMPLETED" if (
+            unet["selection"]["test_used_for_selection"] is False
+            and segformer["selection"]["test_used_for_selection"] is False
+        ) else "INVALID_SELECTION_PROTOCOL",
+        "dataset_split_manifest_sha256": unet_hash,
+        "shared_protocol": {
+            "seed": seed,
+            "image_size": image_size,
+            "batch_size": batch_size,
+            "epochs_requested": epochs,
+            "validation_policy": "mask-presence-stratified split from official train only",
+            "checkpoint_selection": "validation macro-image Dice at threshold 0.5",
+            "operating_threshold": "selected independently on validation for each model",
+            "official_test_used_for_selection": False,
+            "group_disjoint": False,
+            "group_disjoint_reason": (
+                "The public MSPS data description does not expose specimen or acquisition-group IDs."
+            ),
+        },
+        "models": {
+            "unet": {
+                "architecture": unet["model"]["architecture"],
+                "parameter_count": unet["model"]["parameter_count"],
+                "validation": unet["validation"],
+                "test": unet["test"],
+                "wall_clock_seconds": unet["wall_clock_seconds"],
+                "artifact_directory": unet["artifact_directory"],
+            },
+            "segformer": {
+                "architecture": segformer["model"]["architecture"],
+                "parameter_count": segformer["model"]["parameter_count"],
+                "validation": segformer["validation"],
+                "test": segformer["test"],
+                "wall_clock_seconds": segformer["wall_clock_seconds"],
+                "artifact_directory": segformer["artifact_directory"],
+            },
+        },
+        "test_metric_deltas_segformer_minus_unet": {
+            key: float(segformer["test"][key] - unet["test"][key])
+            for key in ("dice", "iou", "macro_image_dice", "macro_image_iou")
+        },
+        "interpretation_limit": (
+            "The comparison is valid for the supplied MSPS split and training configuration. "
+            "It is not an unseen-module or external-camera generalization result."
+        ),
+    }
+    _write_json(root / "comparison.json", comparison)
+    return {
+        "comparison": comparison,
+        "comparison_file": str(root / "comparison.json"),
+        "unet": unet,
+        "segformer": segformer,
+    }
