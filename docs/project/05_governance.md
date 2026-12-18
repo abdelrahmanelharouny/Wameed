@@ -136,3 +136,14 @@ OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical 
 - **Phase 9:** observed busbar/finger masks feed pixel-topology analysis; only independently reviewed interruption annotations may be excluded. Outputs are candidates, always REVIEW_REQUIRED / NOT_MEASURED; C06 is not asserted from pixels.
 - **Phase 10:** paired V/I measurement records produce protocol-specific output-power comparisons with uncertainty. Comparison is rejected unless specimen, condition, protocol and instrument calibration match.
 - **Power-model gate:** a visual-to-power predictor is disabled until independent specimens, paired image/electrical evidence, declared validity domain, calibration validation and domain review exist. SUPSI's two physical cells are not a generalization benchmark.
+
+
+---
+
+## 15. Phase 11 capture runtime software baseline (2026-12-18)
+
+- Each capture is persisted before entering a bounded diagnostic queue.
+- Queue saturation blocks by default; optional reject mode retains the frame and records an explicit backpressure status.
+- Per-capture source, metadata, result/error and lifecycle status are durable; append-only event log is fsynced.
+- Shutdown must drain diagnostic jobs; silent cancellation is disabled.
+- Real camera trigger gating, sensor-side buffering and throughput acceptance remain hardware-in-the-loop requirements.

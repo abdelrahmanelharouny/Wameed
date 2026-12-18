@@ -163,3 +163,8 @@ The topology module consumes observed finger (A03) and busbar (A02) masks, with 
 ## Phase 10 — Measured electrical power comparison
 
 Measured operating-point output power is computed as V × I with propagated uncertainty. Comparisons require identical specimen, condition, protocol and instrument-calibration IDs. Pmax is only used when maximum power was explicitly measured. Visual-to-power inference remains disabled until an independently validated and domain-approved calibration profile exists.
+
+
+## Phase 11 — Durable capture runtime
+
+CaptureRuntime persists source images and metadata before queue admission, uses a bounded processing queue, records backpressure explicitly, and drains pending diagnostic work on shutdown. File-batch mode is available through scripts/run_capture_runtime.py. Real hardware trigger and sensor-side buffering still require HIL validation.
