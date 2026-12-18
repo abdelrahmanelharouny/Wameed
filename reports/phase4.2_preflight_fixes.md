@@ -1,58 +1,78 @@
-# Phase 4.2 — Pre-Phase-5 Correctness & Acceptance Preflight
+# Phase 4.2 — Correctness & Acceptance Preflight
 
 **Base:** `phase4.1-hardening` at `4087d979f9ee1e47863f712747bf34d6100a34ed`  
 **Working branch:** `phase4.2-preflight-fixes`  
 **Review date:** 2026-12-18  
-**Status:** Patch committed for review; execution of the test suite is still pending.
+**Status:** Implementation and hosted data-free CI verified; awaiting review and merge.
 
 ## Scope
 
-This pass addresses correctness and acceptance gaps found by reviewing the Phase 4.1 implementation, tests, configuration, and reports. It does not start Phase 5 model training and does not merge changes into `main`.
+This pass closes pre-Phase-5 correctness and acceptance gaps found in the Phase 4.1 implementation. It does not start model training, does not change `main`, and does not merge any branch.
 
-## Changes made
+## Corrections delivered
 
-| Area | Finding | Change |
+| Area | Finding | Correction |
 |---|---|---|
-| Dataset leakage validation | `group_assignment` is group → split, but the validator interpreted it as sample → group. Group leakage could therefore escape independent validation. | Add an explicit `sample_to_group` map, validate its coverage, compare actual group placement with declared assignment, reject duplicate sample IDs, and add corruption regressions. Persist the map in generated ELPV manifests. |
-| Full-module image enhancement | The shipped full-module stage list omitted `enhance`; configured operations could be ignored silently. | Add enhancement to the full-module default and mock config; fail fast if enhancement ops are configured but the stage is omitted. |
-| Partial per-cell features | A subset of cells could fail feature extraction while the report remained `complete`. | Downgrade the report to `partial` and record expected, available, and failed cell IDs. |
-| Grid expectations | Supplying only `expected_rows` or only `expected_cols` did not enforce that expectation. | Evaluate either axis independently and report count mismatch consistently. |
-| Image input | Palette-mode (`P`) images were treated as grayscale palette indices rather than decoded colors; in-memory arrays with unsupported channel counts could receive misleading provenance. | Decode palette images to RGB/RGBA before analysis and reject unsupported channel counts at array validation. |
-| Acceptance records | README and Phase 4.1 acceptance material described CI as implemented despite the workflow file and hosted run being absent. | Remove the nonfunctional CI badge, mark hosted CI as blocked, and distinguish historical local test evidence from a fresh run. |
+| Dataset leakage validation | `group_assignment` is group → split, but the validator treated it as sample → group. That could hide a corrupted split. | Added independent `sample_to_group` metadata, mapping completeness checks, group/split consistency checks, duplicate-ID rejection, legacy-manifest failure behavior, and corruption regressions. ELPV split generation now persists the mapping. |
+| Full-module enhancement | The default and mock full-module stage lists omitted `enhance`, so configured enhancement operations could be silently ignored. | Added the stage after quality assessment and fail-fast validation when configured operations are not scheduled. |
+| Per-cell feature reporting | A subset of cell feature failures could leave a report marked complete; an all-cell failure also invalidated the generic `features` output instead of `cell_features`. | Partial per-cell success now marks the report partial and records available/failed cells. Failure contracts now support stage-specific invalidated outputs. |
+| Grid dimensions | Supplying only one expected dimension did not enforce it; boolean values could pass as integer counts. | Enforced either expected axis independently and rejected boolean/non-positive grid parameters. |
+| Image I/O | Palette-mode images were interpreted as palette indices, in-memory unsupported channel counts could pass initial validation, and decoded palette bit-depth metadata was inconsistent. | Palette images are decoded to RGB/RGBA, unsupported channel layouts are rejected, and provenance distinguishes decoded analysis depth from the file's encoded source depth. |
+| Coordinate transforms | A caller could mark a singular transform as `valid`, bypassing matrix health checks. | Matrix validity is now checked even when the caller supplies an explicit valid status; a missing matrix cannot be reported valid. |
+| Pipeline configuration | Duplicate or out-of-order stages and invalid structure crop margins could produce misleading outputs or late internal errors. | Added prerequisite ordering checks, duplicate-stage rejection, and fail-fast validation for `interior_margin_frac`. |
+| Acceptance and CI | The old README/report claimed hosted CI was delivered even though the workflow file was absent. | Added `.github/workflows/ci.yml`, removed stale status claims, and documented actual hosted test evidence and explicit data-dependent skips. |
 
-## Regression coverage added
+## Regression coverage
 
-- A deliberately corrupted group assignment must be detected.
-- Old or incomplete group-identity metadata must not be certified as leakage-safe.
-- Full-module enhancement defaults and omission of a configured enhancement stage are checked.
-- Partial cell-feature failure must produce a partial report with explicit per-cell availability.
-- A single supplied grid dimension must be enforced.
-- Palette decoding and unsupported in-memory channel counts are checked.
+New or updated tests cover:
 
-## Verification status
+- corrupted group assignments, missing or incomplete sample-to-group maps, and duplicate IDs;
+- full-module defaults, enhancement-stage omission, duplicate/misordered stages, and invalid crop margins;
+- partial and total per-cell feature failures, including the exact output invalidated;
+- single-axis grid expectations and invalid count/size types;
+- palette decoding, decoded bit-depth provenance, and unsupported channel counts;
+- singular transforms explicitly passed as valid and valid status supplied without a matrix;
+- deterministic enhancement failure behavior independent of OpenCV-specific kernel-size semantics;
+- current Pillow 16-bit image construction and correct black-level arithmetic.
 
-The Phase 4.1 execution report records **200 passed, 0 failed, 7 dataset-gated skips** on 2026-12-05. That is historical evidence for the base branch, not a result for this patch.
+## Hosted verification
 
-The new tests and changes in this branch have **not yet been executed**. An attempted repository clone in the review environment could not resolve `github.com`, so no fresh pytest or Ruff result is claimed here. Hosted GitHub Actions also remains unavailable: `.github/workflows/ci.yml` is not present and the prior execution report records that workflow-file writes were denied by the connector's workflow permission scope.
+**GitHub Actions run #18 — 2026-12-18**  
+Commit tested: `c39986a23007c10f7e580c9ddd89f0358dc3d3fc`  
+Run: https://github.com/abdelrahmanelharouny/Wameed/actions/runs/50362894287
 
-Run locally from this branch:
+| Check | Result |
+|---|---:|
+| Ruff (`src tests scripts`) | **PASS** |
+| Python 3.10 | **208 passed / 0 failed / 7 skipped** |
+| Python 3.12 | **208 passed / 0 failed / 7 skipped** |
+| Overall workflow | **PASS** |
 
-```bash
-python -m pip install -e ".[imaging,dev]"
-python -m pytest -rs
-ruff check src tests scripts
-```
+The seven skips in each matrix job are explicit integration tests requiring authorized local ELPV/SUPSI data. They are not silently suppressed, and they are not represented as passed real-data tests. CI artifacts were uploaded for both Python versions.
 
-Run the dataset-bearing tests where the authorized ELPV and SUPSI copies are available. Keep the seven prior data-gated skips visible; do not replace them with synthetic-only claims.
+Earlier failed CI attempts were used to identify and fix three issues: an OpenCV-version-dependent enhancement test, a Pillow-version-dependent 16-bit fixture, and a black-level assertion that did not subtract the configured black level. The successful run above is the verification result for the corrected code.
 
-## Remaining acceptance blockers before Phase 5 is treated as ready
+## Acceptance decision
 
-1. Execute the full suite and Ruff on this branch; fix any regressions before review or merge.
-2. Add `.github/workflows/ci.yml` with the preserved workflow from the Phase 4.1 execution report and obtain a successful hosted run.
-3. Re-run ELPV/SUPSI integration checks where the licensed datasets are available.
-4. Keep quality thresholds explicitly provisional until calibrated against a reference camera/capture set.
-5. Obtain the required electrical-engineer review for the safety assessment and resolve the code-license decision (D-009) before external distribution.
+**Phase 4.2 software preflight: ACCEPTED on the evidence above.** The branch has a successful hosted lint/test matrix, and the new regression tests are included in the passing test count.
 
-## Boundary of this phase
+This acceptance does **not** certify the full product or close external dependencies.
 
-This is a correctness/acceptance preflight, not an ML milestone. No trained classifier, object detector, segmentation model, electrical connectivity graph, calibrated power-loss estimator, production camera pipeline, edge deployment, or dashboard is claimed as implemented.
+## Remaining external gates before Phase 5 is treated as research-ready
+
+1. Re-run the seven ELPV/SUPSI integration checks in an environment holding authorized local copies of the datasets.
+2. Calibrate quality thresholds from a reference camera/capture set; `placeholder-v0` remains a triage configuration, not production calibration.
+3. Obtain qualified electrical-engineer review of the hardware safety assessment before any energized acquisition or hardware workflow.
+4. Resolve repository code licensing decision D-009 before external distribution or collaboration under an assumed license.
+
+## Merge boundary
+
+- Working branch: `phase4.2-preflight-fixes`.
+- Base for code review: `phase4.1-hardening`.
+- `main` remains untouched by this work.
+- No merge has been performed.
+- The branch is ready for review; any merge is a separate maintainer action.
+
+## Explicit scope boundary
+
+Phase 4.2 does not implement or claim trained classification/detection/segmentation models, defect-to-electrical topology, calibrated power-loss prediction, real-camera capture, edge deployment, or the product dashboard. Those remain subsequent roadmap work.
