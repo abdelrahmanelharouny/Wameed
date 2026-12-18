@@ -164,4 +164,6 @@ def test_repeated_measurements_do_not_increase_one_specimens_total_fit_weight():
         assert repeated_fit["model"]["coefficients"][feature_name] == pytest.approx(
             coefficient, abs=1e-8
         )
-    assert repeated_fit["metrics"]["independent_specimen_test"]["independent_specimen_count"] == 2
+    assert repeated_fit["metrics"]["independent_specimen_test"]["independent_specimen_count"] == len(
+        baseline["split"]["test_specimen_ids"]
+    )
