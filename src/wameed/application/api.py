@@ -5,8 +5,6 @@ WAMEED_API_TOKENS as a JSON object, for example:
 {"viewer-token":"viewer","operator-token":"operator","admin-token":"admin"}.
 Tokens are never persisted or logged.
 """
-from __future__ import annotations
-
 import asyncio
 import csv
 import io
