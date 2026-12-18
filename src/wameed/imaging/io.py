@@ -211,7 +211,14 @@ def load_image(path: Path | str, image_id: str | None = None) -> ValidatedImage:
             img.load()
             pil_mode = img.mode
             pil_format = img.format
-            arr = np.asarray(img).copy()
+            if pil_mode == "P":
+                # Palette indices are not grayscale intensities. Decode the
+                # palette before handing pixels to the analysis pipeline.
+                decoded_mode = "RGBA" if "transparency" in img.info else "RGB"
+                arr = np.asarray(img.convert(decoded_mode)).copy()
+            else:
+                decoded_mode = pil_mode
+                arr = np.asarray(img).copy()
     except (UnidentifiedImageError, OSError, ValueError) as exc:
         raise ImageValidationError(f"corrupt or unreadable image {path.name}: {exc}") from exc
 
@@ -236,14 +243,22 @@ def load_image(path: Path | str, image_id: str | None = None) -> ValidatedImage:
         height=int(height),
         native_mode=pil_mode,
         bit_depth=bit_depth,
-        channel_order=_MODE_CHANNELS.get(pil_mode, pil_mode),
+        channel_order=(
+            f"{decoded_mode} (palette decoded)"
+            if pil_mode == "P"
+            else _MODE_CHANNELS.get(pil_mode, pil_mode)
+        ),
         native_dtype=sem["native_dtype"],
         bits_per_channel=sem["bits_per_channel"],
         n_channels=sem["n_channels"],
         total_nominal_depth=sem["total_nominal_depth"],
         native_range=sem["native_range"],
         format=pil_format,
-        extra={"load_ms": round((time.perf_counter() - t0) * 1000, 3)},
+        extra={
+            "load_ms": round((time.perf_counter() - t0) * 1000, 3),
+            **({"palette_decoded": True, "decoded_mode": decoded_mode}
+               if pil_mode == "P" else {}),
+        },
     )
     return ValidatedImage(image=arr, provenance=prov)
 
@@ -252,6 +267,10 @@ def validate_array(arr: np.ndarray, image_id: str, source_type: str = "array") -
     """Validate an in-memory frame (camera/mock path) through the same rules."""
     if arr.ndim not in (2, 3):
         raise ImageValidationError(f"unexpected array rank {arr.ndim}")
+    if arr.ndim == 3 and arr.shape[2] not in (3, 4):
+        raise ImageValidationError(
+            f"unsupported channel count {arr.shape[2]} (expected RGB=3 or RGBA=4)"
+        )
     if arr.dtype not in (np.uint8, np.uint16):
         raise ImageValidationError(f"unsupported dtype {arr.dtype} (use uint8/uint16)")
     height, width = arr.shape[:2]
