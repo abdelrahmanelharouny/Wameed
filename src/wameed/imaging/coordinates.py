@@ -73,7 +73,15 @@ class CoordinateTransform:
         self.reason = reason
         self.from_frame = from_frame
         self.to_frame = to_frame
-        if self.H is not None and status not in (VALID, INVALID):
+
+        # A caller-supplied "valid" flag must never override the matrix
+        # diagnostics. Explicit INVALID remains sticky; otherwise a present
+        # matrix is checked before any mapping can be claimed.
+        if self.H is None:
+            if self.status != INVALID:
+                self.status = UNAVAILABLE
+                self.reason = self.reason or "no transformation matrix is available"
+        elif self.status != INVALID:
             self.status = VALID if self._is_usable() else INVALID
             if self.status == INVALID:
                 self.reason = self.reason or "singular or numerically unstable matrix"
