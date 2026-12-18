@@ -16,7 +16,7 @@ from wameed.imaging.calibration import (
     load_reference_capture_manifest,
     write_calibration_profile,
 )
-from wameed.imaging.pipeline import load_pipeline_config
+from wameed.imaging.pipeline import ImagingPipeline, load_pipeline_config
 from wameed.imaging.quality import DEFAULT_THRESHOLDS
 from wameed.imaging.synthetic import synthetic_cell
 
@@ -191,3 +191,70 @@ def test_pipeline_loads_accepted_profile_relative_to_config(tmp_path):
     assert loaded["params"]["quality"]["saturation_max_ratio"] == 0.0125
     assert loaded["params"]["quality"]["threshold_source"] == profile["threshold_source"]
     assert "calibration_profile" not in loaded["params"]["quality"]
+
+
+def test_calibration_requires_class_labels_across_three_capture_groups(tmp_path):
+    manifest = _write_reference_set(tmp_path)
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    for sample in payload["samples"]:
+        if sample["split"] == "calibration" and "saturated" in sample["issue_tags"]:
+            sample["capture_group_id"] = "single-positive-group"
+    manifest.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(CalibrationError, match="at least three capture groups"):
+        load_reference_capture_manifest(manifest)
+
+
+def test_reference_manifest_rejects_non_object_json_root(tmp_path):
+    manifest = tmp_path / "invalid-root.json"
+    manifest.write_text("[]", encoding="utf-8")
+    with pytest.raises(CalibrationError, match="root must be a JSON object"):
+        load_reference_capture_manifest(manifest)
+
+
+def test_profile_loader_rejects_out_of_range_thresholds(tmp_path):
+    profile = {
+        "schema_version": "wameed.quality-calibration.v1",
+        "status": "accepted",
+        "accepted": True,
+        "evidence_class": "real_camera_reference",
+        "camera_profile_id": "camera-profile-01",
+        "manifest_sha256": "a" * 64,
+        "threshold_source": "camera_calibration:camera-profile-01",
+        "thresholds": dict(DEFAULT_THRESHOLDS),
+    }
+    profile["thresholds"]["saturation_max_ratio"] = 1.5
+    output = write_calibration_profile(profile, tmp_path / "invalid-range.json")
+    with pytest.raises(CalibrationError, match="saturation_max_ratio"):
+        load_calibration_profile(output)
+
+
+def test_pipeline_dict_cannot_bypass_calibration_profile_validation():
+    config = {
+        "pipeline": {"mode": "cell_level", "stages": ["validate", "quality"]},
+        "params": {"quality": {"calibration_profile": "unvalidated.json"}},
+    }
+    with pytest.raises(ValueError, match="must be loaded from a YAML path"):
+        ImagingPipeline(config)
+
+
+def test_pipeline_profile_requires_explicit_camera_profile_id(tmp_path):
+    profile = {
+        "schema_version": "wameed.quality-calibration.v1",
+        "status": "accepted",
+        "accepted": True,
+        "evidence_class": "real_camera_reference",
+        "camera_profile_id": "camera-profile-01",
+        "manifest_sha256": "a" * 64,
+        "threshold_source": "camera_calibration:camera-profile-01",
+        "thresholds": dict(DEFAULT_THRESHOLDS),
+    }
+    profile_path = tmp_path / "camera.json"
+    profile_path.write_text(json.dumps(profile), encoding="utf-8")
+    config = {
+        "pipeline": {"mode": "cell_level"},
+        "params": {"quality": {"calibration_profile": str(profile_path)}},
+    }
+    config_path = tmp_path / "pipeline.yaml"
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    with pytest.raises(ValueError, match="camera_profile_id is required"):
+        load_pipeline_config(config_path)

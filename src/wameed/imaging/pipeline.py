@@ -148,6 +148,12 @@ def load_pipeline_config(path: Path | str) -> dict:
         from .calibration import CalibrationError, load_calibration_profile
         from .quality import DEFAULT_THRESHOLDS as _DEFAULT_QUALITY_THRESHOLDS
 
+        if not isinstance(profile_ref, str) or not profile_ref.strip():
+            raise ValueError("params.quality.calibration_profile must be a non-empty path string")
+        if not isinstance(expected_profile_id, str) or not expected_profile_id.strip():
+            raise ValueError(
+                "params.quality.camera_profile_id is required when using a calibration profile"
+            )
         profile_path = Path(profile_ref).expanduser()
         if not profile_path.is_absolute():
             profile_path = config_path.parent / profile_path

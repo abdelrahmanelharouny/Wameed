@@ -29,7 +29,7 @@ Each sample contains:
 | expected_verdict | PASS, WARN, or RETAKE, consistent with the tags |
 | adjudication | status: adjudicated, anonymized reviewer_id, and reviewed_at |
 
-A group is the unit of separation. Related frames from one burst, session, setup, or repeated capture must share one group ID. The loader requires both binary classes for every fitted issue to span multiple capture groups in each partition. Image IDs and file hashes must be unique, local paths must remain under the manifest root, and every digest is checked before use.
+A group is the unit of separation. Related frames from one burst, session, setup, or repeated capture must share one group ID. The loader requires both binary classes for every fitted issue to span at least three independent capture groups in each partition. Image IDs and file hashes must be unique, local paths must remain under the manifest root, and every digest is checked before use.
 
 Recommended annotation semantics:
 
@@ -65,7 +65,7 @@ Reference the generated profile from the pipeline YAML, relative to that YAML fi
         calibration_profile: profiles/camera-a-v1.json
         camera_profile_id: camera-a-v1
 
-load_pipeline_config() refuses rejected or malformed profiles, mismatched camera IDs, and ambiguous inline threshold overrides. The processing report records the profile threshold_source. Do not reuse a profile across camera models, lenses, exposure/gain settings, intensity windows, or capture protocols without a new validation.
+load_pipeline_config() requires an explicit camera_profile_id, refuses rejected or malformed profiles, verifies the exact camera ID, and rejects ambiguous inline threshold overrides. The processing report records the profile threshold_source. Do not reuse a profile across camera models, lenses, exposure/gain settings, intensity windows, or capture protocols without a new validation.
 
 ## 4. Real-image geometry and metallization manifest
 
@@ -102,3 +102,12 @@ This measures quality, metallization, rectification, and grid timings (P50/P95) 
 ## 6. Acceptance boundary
 
 The software path is implemented and CI-testable without private data. The Phase 4.3 scientific gate remains blocked until a real camera reference set and human-annotated real cell/module reference set are supplied, their manifest hashes are verified, and resulting reports meet project-approved criteria. No placeholder threshold is relabeled as calibrated by this tooling alone.
+
+
+## 7. Minimum real-image evidence volume
+
+The reference-validation manifest requires, for each declared kind:
+- At least **20 unique real cell images** and at least **3 independent capture groups** for cell/metallization evaluation.
+- At least **5 unique real module images** and at least **3 independent capture groups** for module geometry/grid evaluation.
+
+These are minimum screening gates, not a claim that this sample size characterizes every camera, module family, or production environment. The full report must still be reviewed by the imaging/domain owner, and harder lighting, orientations, cell spacing, and defect conditions should be represented deliberately.

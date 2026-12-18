@@ -87,7 +87,7 @@ def load_reference_capture_manifest(
             f"schema_version must be {REFERENCE_SCHEMA_VERSION!r}"
         )
     evidence_class = payload.get("evidence_class")
-    if evidence_class not in {"real_camera_reference", "synthetic_test_fixture"}:
+    if not isinstance(evidence_class, str) or evidence_class not in {"real_camera_reference", "synthetic_test_fixture"}:
         raise CalibrationError(
             "evidence_class must be real_camera_reference or synthetic_test_fixture"
         )
@@ -113,7 +113,9 @@ def load_reference_capture_manifest(
             raise CalibrationError(f"camera_profile.{field} must be a non-empty string")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{1,63}", str(profile["profile_id"])):
         raise CalibrationError("camera_profile.profile_id must be a safe 2-64 character identifier")
-    if profile["sensor_bit_depth"] not in (8, 10, 12, 14, 16):
+    if (isinstance(profile["sensor_bit_depth"], bool)
+            or not isinstance(profile["sensor_bit_depth"], int)
+            or profile["sensor_bit_depth"] not in (8, 10, 12, 14, 16)):
         raise CalibrationError("camera_profile.sensor_bit_depth must be 8, 10, 12, 14, or 16")
     for field in ("exposure_us", "working_distance_mm"):
         value = profile[field]
@@ -219,10 +221,10 @@ def load_reference_capture_manifest(
                 sample["capture_group_id"] for sample in partition
                 if not _issue_label({"issue_tags": set(sample["issue_tags"])}, label_name)
             }
-            if len(positive_groups) < 2 or len(negative_groups) < 2:
+            if len(positive_groups) < 3 or len(negative_groups) < 3:
                 raise CalibrationError(
                     f"{threshold_key}: {split} positive and negative labels must each span "
-                    "at least two capture groups"
+                    "at least three capture groups"
                 )
     return {
         "manifest": payload,
@@ -340,12 +342,20 @@ def calibrate_quality_thresholds(
     sensitivities and the overall adjudicated-verdict accuracy meet policy.
     No image or local absolute path is copied into the profile.
     """
-    if not 0.5 < target_sensitivity <= 1.0:
-        raise CalibrationError("target_sensitivity must be in (0.5, 1.0]")
-    if min_class_samples < 2 or min_validation_class_samples < 1:
-        raise CalibrationError("minimum class sample counts are too small to be meaningful")
-    if not 0.5 <= min_verdict_accuracy <= 1.0:
-        raise CalibrationError("min_verdict_accuracy must be in [0.5, 1.0]")
+    if isinstance(target_sensitivity, bool) or not isinstance(target_sensitivity, (int, float)) or not math.isfinite(target_sensitivity) or not 0.5 < target_sensitivity <= 1.0:
+        raise CalibrationError("target_sensitivity must be finite and in (0.5, 1.0]")
+    if (isinstance(min_class_samples, bool) or not isinstance(min_class_samples, int)
+            or min_class_samples < 5):
+        raise CalibrationError("min_class_samples must be an integer >= 5")
+    if (isinstance(min_validation_class_samples, bool)
+            or not isinstance(min_validation_class_samples, int)
+            or min_validation_class_samples < 3):
+        raise CalibrationError("min_validation_class_samples must be an integer >= 3")
+    if (isinstance(min_verdict_accuracy, bool)
+            or not isinstance(min_verdict_accuracy, (int, float))
+            or not math.isfinite(min_verdict_accuracy)
+            or not 0.5 <= min_verdict_accuracy <= 1.0):
+        raise CalibrationError("min_verdict_accuracy must be finite and in [0.5, 1.0]")
 
     loaded = load_reference_capture_manifest(manifest_path)
     records = collect_reference_metrics(loaded)

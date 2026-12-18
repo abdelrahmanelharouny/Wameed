@@ -11,11 +11,10 @@ import hashlib
 import json
 import math
 import re
-
-import cv2
 from pathlib import Path
 from typing import Any
 
+import cv2
 import numpy as np
 
 from .geometry import GeometryError, detect_module_boundary, rectify, validate_homography_points
@@ -24,6 +23,9 @@ from .io import convert_to_grayscale, load_image
 from .structures import detect_metallization
 
 REFERENCE_VALIDATION_SCHEMA = "wameed.imaging-reference-validation.v1"
+MIN_REAL_CELL_REFERENCE_IMAGES = 20
+MIN_REAL_MODULE_REFERENCE_IMAGES = 5
+MIN_REAL_CAPTURE_GROUPS_PER_KIND = 3
 
 
 class ReferenceValidationError(ValueError):
@@ -81,9 +83,11 @@ def load_reference_validation_manifest(manifest_path: str | Path) -> dict[str, A
         value = acceptance.get(field)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise ReferenceValidationError(f"acceptance.{field} must be finite numeric")
-    for field in ("min_busbar_f1", "min_finger_f1", "min_geometry_pass_rate", "iou_threshold"):
+    for field in ("min_busbar_f1", "min_finger_f1", "min_geometry_pass_rate"):
         if not 0.0 <= float(acceptance[field]) <= 1.0:
             raise ReferenceValidationError(f"acceptance.{field} must be in [0, 1]")
+    if not 0.0 < float(acceptance["iou_threshold"]) <= 1.0:
+        raise ReferenceValidationError("acceptance.iou_threshold must be in (0, 1]")
     if acceptance["max_geometry_error_px"] <= 0:
         raise ReferenceValidationError("acceptance.max_geometry_error_px must be positive")
 
@@ -156,6 +160,15 @@ def load_reference_validation_manifest(manifest_path: str | Path) -> dict[str, A
                             or any(isinstance(v, bool) or not isinstance(v, (int, float))
                                    or not math.isfinite(v) for v in pair)):
                         raise ReferenceValidationError(f"{sample_id}: control_points.{key} must be finite [x,y]")
+            source_points = np.asarray([point["source_xy"] for point in points], dtype=np.float64)
+            rectified_points = np.asarray([point["rectified_xy"] for point in points], dtype=np.float64)
+            if (len({tuple(point) for point in source_points.tolist()}) < 4
+                    or len({tuple(point) for point in rectified_points.tolist()}) < 4
+                    or np.linalg.matrix_rank(source_points - source_points.mean(axis=0)) < 2
+                    or np.linalg.matrix_rank(rectified_points - rectified_points.mean(axis=0)) < 2):
+                raise ReferenceValidationError(
+                    f"{sample_id}: control points must contain at least four unique, non-collinear pairs"
+                )
             for field in ("expected_rows", "expected_cols", "min_cell_size_px"):
                 value = sample.get(field)
                 if isinstance(value, bool) or not isinstance(value, int) or value < 1:
@@ -174,6 +187,23 @@ def load_reference_validation_manifest(manifest_path: str | Path) -> dict[str, A
     missing = set(required_kinds) - available
     if missing:
         raise ReferenceValidationError(f"reference set is missing required kinds: {sorted(missing)}")
+    minimum_samples = {
+        "cell": MIN_REAL_CELL_REFERENCE_IMAGES,
+        "module": MIN_REAL_MODULE_REFERENCE_IMAGES,
+    }
+    for kind in required_kinds:
+        kind_samples = [sample for sample in samples if sample["kind"] == kind]
+        group_count = len({sample["capture_group_id"] for sample in kind_samples})
+        if len(kind_samples) < minimum_samples[kind]:
+            raise ReferenceValidationError(
+                f"real {kind} validation requires at least {minimum_samples[kind]} unique images; "
+                f"got {len(kind_samples)}"
+            )
+        if group_count < MIN_REAL_CAPTURE_GROUPS_PER_KIND:
+            raise ReferenceValidationError(
+                f"real {kind} validation requires at least {MIN_REAL_CAPTURE_GROUPS_PER_KIND} "
+                f"independent capture groups; got {group_count}"
+            )
     return {
         "manifest": payload,
         "manifest_sha256": _sha256(path),
@@ -200,8 +230,8 @@ def match_boxes(
     iou_threshold: float = 0.5,
 ) -> dict[str, Any]:
     """Maximum-cardinality one-to-one IoU matching without SciPy dependency."""
-    if not math.isfinite(iou_threshold) or not 0.0 <= iou_threshold <= 1.0:
-        raise ValueError("iou_threshold must be finite and in [0, 1]")
+    if not math.isfinite(iou_threshold) or not 0.0 < iou_threshold <= 1.0:
+        raise ValueError("iou_threshold must be finite and in (0, 1]")
     adjacency: dict[int, list[tuple[float, int]]] = {}
     for pred_index, pred_box in enumerate(predicted):
         matches = []

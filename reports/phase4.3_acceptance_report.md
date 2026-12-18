@@ -39,11 +39,11 @@
 | Gate | Implementation | Evidence status |
 |---|---|---|
 | Reference capture manifest and image integrity | Implemented | CI tests |
-| Group-disjoint quality calibration | Implemented | Synthetic unit fixtures; real capture data absent |
+| Group-disjoint quality calibration | Implemented; each binary class spans ≥3 groups in both partitions | Synthetic unit fixtures; real capture data absent |
 | Camera-specific quality thresholds | Tool implemented | **Not calibrated**; no adjudicated camera set supplied |
 | Pipeline profile loading | Implemented | CI tests |
-| Real cell metallization evaluation | Evaluator implemented | **Not executed**; annotated real cell set absent |
-| Real module rectification validation | Evaluator implemented | **Not executed**; independent real control points absent |
+| Real cell metallization evaluation | Evaluator implemented; requires ≥20 images across ≥3 capture groups | **Not executed**; annotated real cell set absent |
+| Real module rectification validation | Evaluator implemented; requires ≥5 images across ≥3 capture groups | **Not executed**; independent real control points absent |
 | Real grid acceptance validation | Evaluator implemented | **Not executed**; real module captures absent |
 | Runtime benchmark | Implemented | Synthetic only; real performance not measured |
 | Final real-data imaging acceptance | Not claimable | **BLOCKED** |
