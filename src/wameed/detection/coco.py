@@ -322,27 +322,70 @@ def evaluate_multiclass_detection(
     score_threshold: float = 0.50,
     iou_threshold: float = 0.50,
 ) -> dict:
-    """Evaluate per-class AP and GT-size-binned recall (COCO pixel-area bands)."""
+    """Evaluate class-wise AP and image-level one-to-one size-binned recall."""
     if len(predictions) != len(targets) or not targets:
         raise ValueError("predictions and targets must have the same non-zero image count")
-    if not class_names or not 0 <= score_threshold <= 1 or not 0 < iou_threshold <= 1:
+    if (
+        not class_names
+        or len(set(class_names)) != len(class_names)
+        or any(not isinstance(name, str) or not name.strip() for name in class_names)
+        or not 0 <= score_threshold <= 1
+        or not 0 < iou_threshold <= 1
+    ):
         raise ValueError("invalid class names or evaluation thresholds")
+
+    normalized = []
+    total_ground_truth = 0
+    for image_index, (prediction, target) in enumerate(zip(predictions, targets)):
+        pred_boxes = np.asarray(
+            prediction.get("boxes", []), dtype=np.float64
+        ).reshape(-1, 4)
+        pred_scores = np.asarray(
+            prediction.get("scores", []), dtype=np.float64
+        ).reshape(-1)
+        pred_labels = np.asarray(
+            prediction.get("labels", []), dtype=np.int64
+        ).reshape(-1)
+        gt_boxes = np.asarray(
+            target.get("boxes", []), dtype=np.float64
+        ).reshape(-1, 4)
+        gt_labels = np.asarray(
+            target.get("labels", []), dtype=np.int64
+        ).reshape(-1)
+
+        if len(pred_boxes) != len(pred_scores) or len(pred_boxes) != len(pred_labels):
+            raise ValueError(f"prediction boxes, scores and labels must align for image {image_index}")
+        if len(gt_boxes) != len(gt_labels):
+            raise ValueError(f"target boxes and labels must align for image {image_index}")
+        if (
+            not np.isfinite(pred_boxes).all()
+            or not np.isfinite(pred_scores).all()
+            or not np.isfinite(gt_boxes).all()
+        ):
+            raise ValueError(f"non-finite boxes or scores for image {image_index}")
+        if np.any(pred_boxes[:, 2:] <= pred_boxes[:, :2]) or np.any(
+            gt_boxes[:, 2:] <= gt_boxes[:, :2]
+        ):
+            raise ValueError(f"degenerate XYXY box for image {image_index}")
+        if np.any((pred_scores < 0) | (pred_scores > 1)):
+            raise ValueError(f"prediction scores must be within [0, 1] for image {image_index}")
+        if np.any((pred_labels < 1) | (pred_labels > len(class_names))):
+            raise ValueError(f"prediction class label outside declared taxonomy for image {image_index}")
+        if np.any((gt_labels < 1) | (gt_labels > len(class_names))):
+            raise ValueError(f"target class label outside declared taxonomy for image {image_index}")
+
+        total_ground_truth += len(gt_boxes)
+        normalized.append((pred_boxes, pred_scores, pred_labels, gt_boxes, gt_labels))
+
+    if total_ground_truth == 0:
+        raise ValueError("evaluation split must contain at least one ground-truth defect box")
 
     per_class: dict[str, dict] = {}
     for label, class_name in enumerate(class_names, start=1):
         binary_predictions = []
         binary_targets = []
         gt_count = 0
-        for prediction, target in zip(predictions, targets):
-            pred_boxes = np.asarray(prediction.get("boxes", []), dtype=np.float64).reshape(-1, 4)
-            pred_scores = np.asarray(prediction.get("scores", []), dtype=np.float64).reshape(-1)
-            pred_labels = np.asarray(prediction.get("labels", []), dtype=np.int64).reshape(-1)
-            gt_boxes = np.asarray(target.get("boxes", []), dtype=np.float64).reshape(-1, 4)
-            gt_labels = np.asarray(target.get("labels", []), dtype=np.int64).reshape(-1)
-            if len(pred_boxes) != len(pred_scores) or len(pred_boxes) != len(pred_labels):
-                raise ValueError("prediction boxes, scores and labels must align")
-            if len(gt_boxes) != len(gt_labels):
-                raise ValueError("target boxes and labels must align")
+        for pred_boxes, pred_scores, pred_labels, gt_boxes, gt_labels in normalized:
             predicted_mask = pred_labels == label
             target_mask = gt_labels == label
             selected_gt = gt_boxes[target_mask]
@@ -357,6 +400,7 @@ def evaluate_multiclass_detection(
             result = evaluate_binary_detection(
                 binary_predictions, binary_targets, score_threshold=score_threshold
             )
+            result["class_name"] = class_name
             per_class[class_name] = result
         else:
             per_class[class_name] = {
@@ -369,45 +413,57 @@ def evaluate_multiclass_detection(
                 "status": "UNDEFINED_NO_GROUND_TRUTH",
             }
 
-    size_recall: dict[str, dict] = {}
-    for size_name in _SIZE_BINS:
-        matched = total = 0
-        for prediction, target in zip(predictions, targets):
-            pred_boxes = np.asarray(prediction.get("boxes", []), dtype=np.float64).reshape(-1, 4)
-            pred_scores = np.asarray(prediction.get("scores", []), dtype=np.float64).reshape(-1)
-            pred_labels = np.asarray(prediction.get("labels", []), dtype=np.int64).reshape(-1)
-            gt_boxes = np.asarray(target.get("boxes", []), dtype=np.float64).reshape(-1, 4)
-            gt_labels = np.asarray(target.get("labels", []), dtype=np.int64).reshape(-1)
-            selected_gt = []
-            for box, label in zip(gt_boxes, gt_labels):
-                area = float(max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1]))
-                if _size_bin(area) == size_name:
-                    selected_gt.append((box, int(label)))
-            total += len(selected_gt)
-            used: set[int] = set()
-            for pred_index in np.argsort(-pred_scores):
-                if pred_scores[pred_index] < score_threshold:
-                    continue
-                overlaps = []
-                for gt_index, (gt_box, gt_label) in enumerate(selected_gt):
-                    if gt_index in used or pred_labels[pred_index] != gt_label:
-                        overlaps.append(0.0)
-                    else:
-                        overlaps.append(float(box_iou(pred_boxes[pred_index], gt_box[None, :])[0]))
-                if overlaps and max(overlaps) >= iou_threshold:
-                    chosen = int(np.argmax(overlaps))
-                    used.add(chosen)
-                    matched += 1
-        size_recall[size_name] = {
-            "ground_truth_boxes": total,
-            "matched_boxes": matched,
-            "recall": float(matched / total) if total else None,
+    size_totals = {name: 0 for name in _SIZE_BINS}
+    size_matched = {name: 0 for name in _SIZE_BINS}
+    for pred_boxes, pred_scores, pred_labels, gt_boxes, gt_labels in normalized:
+        for gt_box in gt_boxes:
+            area = float(
+                (gt_box[2] - gt_box[0]) * (gt_box[3] - gt_box[1])
+            )
+            size_totals[_size_bin(area)] += 1
+
+        used_ground_truth: set[int] = set()
+        for pred_index in np.argsort(-pred_scores):
+            if pred_scores[pred_index] < score_threshold:
+                continue
+            class_candidates = np.flatnonzero(gt_labels == pred_labels[pred_index])
+            available = [
+                int(index) for index in class_candidates
+                if int(index) not in used_ground_truth
+            ]
+            if not available:
+                continue
+            overlaps = box_iou(pred_boxes[pred_index], gt_boxes[available])
+            if not len(overlaps):
+                continue
+            best_local = int(np.argmax(overlaps))
+            if overlaps[best_local] < iou_threshold:
+                continue
+            matched_gt_index = available[best_local]
+            used_ground_truth.add(matched_gt_index)
+            matched_box = gt_boxes[matched_gt_index]
+            matched_area = float(
+                (matched_box[2] - matched_box[0])
+                * (matched_box[3] - matched_box[1])
+            )
+            size_matched[_size_bin(matched_area)] += 1
+
+    size_recall = {
+        size_name: {
+            "ground_truth_boxes": size_totals[size_name],
+            "matched_boxes": size_matched[size_name],
+            "recall": (
+                float(size_matched[size_name] / size_totals[size_name])
+                if size_totals[size_name] else None
+            ),
             "area_definition": {
                 "small": "area < 32^2 pixels",
                 "medium": "32^2 <= area < 96^2 pixels",
                 "large": "area >= 96^2 pixels",
             }[size_name],
         }
+        for size_name in _SIZE_BINS
+    }
 
     defined = [value["AP50"] for value in per_class.values() if value["AP50"] is not None]
     defined_95 = [value["AP50_95"] for value in per_class.values() if value["AP50_95"] is not None]
@@ -418,6 +474,7 @@ def evaluate_multiclass_detection(
         "macro_AP50": float(np.mean(defined)) if defined else None,
         "macro_AP50_95": float(np.mean(defined_95)) if defined_95 else None,
         "recall_by_ground_truth_box_area": size_recall,
+        "size_recall_matching": "global score order; one prediction can match at most one ground-truth box per image",
         "score_threshold_for_size_recall": float(score_threshold),
         "iou_threshold_for_size_recall": float(iou_threshold),
         "size_binning_note": (

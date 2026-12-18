@@ -109,3 +109,55 @@ def test_coco_specimen_split_requires_each_class_in_two_physical_groups(tmp_path
     dataset = COCOBBoxDataset(root, annotations)
     with pytest.raises(COCOAnnotationError, match="at least two distinct specimen groups"):
         split_by_specimen_group(dataset, seed=1)
+
+
+def test_size_binned_recall_uses_global_one_to_one_matching():
+    targets = [{
+        "boxes": np.asarray([
+            [0, 0, 31, 31],  # small: 961 px
+            [1, 1, 34, 34],  # medium: 1089 px
+        ], dtype=np.float64),
+        "labels": np.asarray([1, 1], dtype=np.int64),
+    }]
+    predictions = [{
+        "boxes": np.asarray([[0, 0, 34, 34]], dtype=np.float64),
+        "scores": np.asarray([0.99], dtype=np.float64),
+        "labels": np.asarray([1], dtype=np.int64),
+    }]
+    result = evaluate_multiclass_detection(
+        predictions, targets, ("micro_crack", "finger_interruption", "busbar_defect", "dark_inactive_region")
+    )
+    recalls = result["recall_by_ground_truth_box_area"]
+    assert recalls["small"]["ground_truth_boxes"] == 1
+    assert recalls["medium"]["ground_truth_boxes"] == 1
+    assert recalls["small"]["matched_boxes"] + recalls["medium"]["matched_boxes"] == 1
+    assert recalls["medium"]["matched_boxes"] == 1
+
+
+@pytest.mark.parametrize(
+    ("prediction", "target", "message"),
+    [
+        (
+            {"boxes": [[0, 0, 1, 1]], "scores": [float("nan")], "labels": [1]},
+            {"boxes": [[0, 0, 1, 1]], "labels": [1]},
+            "non-finite",
+        ),
+        (
+            {"boxes": [[0, 0, 1, 1]], "scores": [0.9], "labels": [9]},
+            {"boxes": [[0, 0, 1, 1]], "labels": [1]},
+            "outside declared taxonomy",
+        ),
+        (
+            {"boxes": [[0, 0, 0, 1]], "scores": [0.9], "labels": [1]},
+            {"boxes": [[0, 0, 1, 1]], "labels": [1]},
+            "degenerate",
+        ),
+    ],
+)
+def test_multiclass_metrics_reject_invalid_prediction_contracts(prediction, target, message):
+    with pytest.raises(ValueError, match=message):
+        evaluate_multiclass_detection(
+            [prediction],
+            [target],
+            ("micro_crack", "finger_interruption", "busbar_defect", "dark_inactive_region"),
+        )
