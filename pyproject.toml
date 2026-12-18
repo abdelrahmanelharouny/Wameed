@@ -8,7 +8,8 @@ version = "0.3.0"
 description = "Automated Real-Time Electroluminescence Solar Cell Diagnostics & Physics-Informed Power-Loss Estimation"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "TBD" }
+# Project-level license remains undecided; this SPDX LicenseRef is a placeholder only.
+license = "LicenseRef-TBD"
 authors = [{ name = "Wameed Project Team" }]
 dependencies = [
     "Pillow>=10.0",
