@@ -196,9 +196,22 @@ def check_dataset_readiness(
                 str(exc), required=require_detection_annotations,
             ))
     else:
+        detection_paths = (
+            detection_train_images,
+            detection_train_json,
+            detection_test_images,
+            detection_test_json,
+        )
+        partial_inputs_present = any(path.exists() for path in detection_paths)
+        status = (
+            "INVALID" if partial_inputs_present
+            else "MISSING_OR_INVALID" if require_detection_annotations
+            else "NOT_CONFIGURED"
+        )
         entries.append(_entry(
-            "phase6_multiclass_annotations", detection_root,
-            "MISSING_OR_INVALID" if require_detection_annotations else "NOT_CONFIGURED",
+            "phase6_multiclass_annotations", detection_root, status,
+            "partial reviewed COCO input found; both train and held-out test images/instances.json are required"
+            if partial_inputs_present else
             "expected reviewed COCO files under train/instances.json and test/instances.json",
             required=require_detection_annotations,
         ))
@@ -281,8 +294,11 @@ def check_dataset_readiness(
                 str(exc),
             ))
     else:
+        status = "INVALID" if cell_grid_path.exists() else "NOT_CONFIGURED"
         entries.append(_entry(
-            "phase8_planar_calibration", calibration_root, "NOT_CONFIGURED",
+            "phase8_planar_calibration", calibration_root, status,
+            "cell_grid.json was supplied without its required calibration_control_points.json"
+            if cell_grid_path.exists() else
             "optional physical calibration requires measured fit and independent check fiducials",
         ))
 
@@ -340,6 +356,14 @@ def check_dataset_readiness(
                     f"{description} failed validation: {exc}",
                     manifest_files=list(required_files),
                 ))
+        elif any((folder / name).exists() for name in required_files) or (
+            dataset_id == "topology_annotations" and (folder / "samples").exists()
+        ):
+            entries.append(_entry(
+                dataset_id, folder, "INVALID",
+                f"partial evidence supplied; missing required files: {missing}",
+                required=required,
+            ))
         elif required:
             entries.append(_entry(
                 dataset_id, folder, "MISSING_OR_INVALID",
