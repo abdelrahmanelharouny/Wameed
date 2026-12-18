@@ -81,3 +81,47 @@ def test_bad_ratios_raise():
     samples = mk_samples(["A"])
     with pytest.raises(ValueError):
         group_split(samples, ratios={"train": 0.5, "val": 0.2, "test": 0.2})
+
+
+
+def test_validator_detects_a_group_split_across_partitions():
+    samples = mk_samples(
+        ["modA"] * 3 + ["modB"] * 3 + ["modC"] * 3
+        + ["modD"] * 3 + ["modE"] * 3 + ["modF"] * 3
+    )
+    manifest = group_split(samples, group_key="module_id", seed=7)
+
+    # Corrupt one member's assignment after generation. The validator must
+    # detect the physical-source group crossing the train/validation/test seam.
+    member = next(s.sample_id for s in samples if s.metadata["module_id"] == "modA")
+    original_split = next(
+        split for split, sample_ids in manifest["split_sample_ids"].items()
+        if member in sample_ids
+    )
+    destination = next(
+        split for split in manifest["split_sample_ids"] if split != original_split
+    )
+    manifest["split_sample_ids"][original_split].remove(member)
+    manifest["split_sample_ids"][destination].append(member)
+
+    errors = validate_split_manifest(manifest, samples)
+    assert any("group modA spans multiple splits" in error for error in errors)
+
+
+def test_legacy_grouped_manifest_without_sample_map_is_not_certified():
+    samples = mk_samples(["modA", "modA", "modB", "modB"])
+    manifest = group_split(samples, group_key="module_id", seed=7)
+    manifest.pop("sample_to_group")
+
+    errors = validate_split_manifest(manifest, samples)
+    assert any("cannot be independently verified" in error for error in errors)
+
+
+
+def test_validator_rejects_incomplete_sample_to_group_mapping():
+    samples = mk_samples(["modA", "modA", "modB", "modB"])
+    manifest = group_split(samples, group_key="module_id", seed=7)
+    manifest["sample_to_group"].pop("s001")
+
+    errors = validate_split_manifest(manifest, samples)
+    assert any("sample_to_group is missing sample IDs" in error for error in errors)

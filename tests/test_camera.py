@@ -22,7 +22,7 @@ def test_mock_camera_deterministic_frames():
     a, b = MockCamera(seed=9), MockCamera(seed=9)
     a.open(), b.open()
     fa, fb = a.capture(), b.capture()
-    assert list(fa.image.getdata()) == list(fb.image.getdata())
+    assert fa.image.tobytes() == fb.image.tobytes()
     assert fa.metadata.width == 300 and fa.metadata.height == 300
     assert fa.metadata.pixel_format == "MONO8"
 

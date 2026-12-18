@@ -1,0 +1,133 @@
+# Wameed CI — core regression matrix + isolated Phase 5 ML smoke suite.
+# Licensed datasets and derived model artifacts are never uploaded by CI.
+
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - phase4
+      - phase4.1-hardening
+      - phase4.2-preflight-fixes
+      - phase5-classification-baseline
+      - phase4.3-real-data-validation
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wameed-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ruff
+        run: python -m pip install --upgrade pip && pip install ruff==0.17.6
+      - name: Ruff check (src, tests, scripts)
+        run: ruff check src tests scripts
+
+  test:
+    name: tests (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install project and imaging dependencies
+        run: pip install -e ".[imaging,dev]"
+      - name: Show environment
+        run: |
+          python -c "import sys, numpy, cv2, skimage, PIL; print(sys.version); print('numpy', numpy.__version__); print('cv2', cv2.__version__); print('skimage', skimage.__version__); print('pillow', PIL.__version__)"
+      - name: Run full test suite with explicit dataset skip reporting
+        run: pytest -rs --junitxml=pytest-results.xml
+      - name: Summarize test outcomes and skips
+        if: always()
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          report = Path("pytest-results.xml")
+          if not report.exists():
+              raise SystemExit("pytest did not produce pytest-results.xml")
+          root = ET.parse(report).getroot()
+          suites = [root] if root.tag == "testsuite" else list(root)
+          for suite in suites:
+              print(
+                  f"tests={suite.get('tests')} failures={suite.get('failures')} "
+                  f"errors={suite.get('errors')} skipped={suite.get('skipped')}"
+              )
+              for case in suite.iter("testcase"):
+                  skipped = case.find("skipped")
+                  if skipped is not None:
+                      print(
+                          f"SKIPPED {case.get('classname')}.{case.get('name')}: "
+                          f"{(skipped.get('message') or '').strip()}"
+                      )
+          PY
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-results-py${{ matrix.python-version }}
+          path: pytest-results.xml
+          if-no-files-found: error
+
+  ml-smoke:
+    name: Phase 5 ML smoke (Python 3.12, CPU)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install CPU PyTorch
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install Wameed ML extras
+        run: pip install -e ".[imaging,dev,ml]"
+      - name: Run Phase 5 synthetic ML and ELPV adapter tests
+        run: pytest -rs tests/test_loaders_elpv.py tests/test_phase5_labels.py tests/test_phase5_metrics.py tests/test_phase5_models.py --junitxml=phase5-ml-results.xml
+      - name: Upload Phase 5 ML results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase5-ml-results
+          path: phase5-ml-results.xml
+          if-no-files-found: error
+
+
+  phase43-tools-smoke:
+    name: Phase 4.3 reference tooling smoke (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install imaging test dependencies
+        run: pip install -e ".[imaging,dev]"
+      - name: Run Phase 4.3 calibration and reference-validation tests
+        run: pytest -q tests/test_phase43_calibration.py tests/test_phase43_reference_validation.py
+      - name: Run synthetic performance smoke
+        run: python scripts/benchmarks/bench_phase43_imaging.py --repeats 1 --sizes 128 --output /tmp/phase43-smoke.json

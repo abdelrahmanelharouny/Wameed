@@ -1,0 +1,21 @@
+# Wameed imaging pipeline — quality-gate thresholds (FR-004 / master §8.3)
+#
+# HONESTY NOTE: these are engineering PLACEHOLDER defaults, chosen to be sane
+# on the two authorized corpora (ELPV 300x300 cells, SUPSI ~3MP rectified
+# cells). They are NOT calibrated to any real camera profile. Before any
+# production/camera use they must be re-derived from a reference capture set
+# (master §8.3: thresholds are never arbitrary). Every processing report
+# records threshold_source so audits can see what was used.
+version: "placeholder-v0"
+threshold_source: "placeholder_defaults_v0 (re-calibrate from reference capture set)"
+thresholds:
+  saturation_threshold: 250
+  saturation_max_ratio: 0.02
+  underexposure_threshold: 5
+  underexposure_max_ratio: 0.60
+  blur_min_score: 12.0
+  blur_warn_score: 35.0
+  ambient_border_max_mean: 90.0
+  usable_low: 8
+  usable_high: 250
+  border_ring_fraction: 0.04

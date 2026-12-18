@@ -4,11 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wameed"
-version = "0.1.0"
+version = "0.3.0"
 description = "Automated Real-Time Electroluminescence Solar Cell Diagnostics & Physics-Informed Power-Loss Estimation"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "TBD" }
+# Project-level license remains undecided; this SPDX LicenseRef is a placeholder only.
+license = "LicenseRef-TBD"
 authors = [{ name = "Wameed Project Team" }]
 dependencies = [
     "Pillow>=10.0",
@@ -21,6 +22,15 @@ dev = [
 ]
 ml = [
     "numpy>=1.24",
+    "scikit-image>=0.22",
+    "scikit-learn>=1.3,<2",
+    "joblib>=1.3,<2",
+    "torch>=2.2,<3",
+]
+imaging = [
+    "numpy>=1.24",
+    "opencv-python-headless>=4.8",
+    "scikit-image>=0.22",
 ]
 
 [tool.setuptools.packages.find]
@@ -29,3 +39,11 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]

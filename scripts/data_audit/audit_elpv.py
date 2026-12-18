@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import sys
-from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -34,7 +33,7 @@ def main() -> int:
 
     report = audit_directory(root)
     adapter = ELPVDatasetAdapter(root)
-    samples = adapter.load()
+    _samples = adapter.load()  # load-for-parity; manifest is the persisted output
     manifest = adapter.build_manifest()
 
     out_dir = REPO / "data" / "manifests" / "elpv"
@@ -46,7 +45,7 @@ def main() -> int:
         "# ELPV Local Audit Summary",
         "",
         f"- Audit date: 2026-12-04 (UTC) — local copy `{root}`",
-        f"- Source: official `elpv-dataset` PyPI wheel (see registry)",
+        "- Source: official `elpv-dataset` PyPI wheel (see registry)",
         f"- Files: **{report['n_files']}**; images: **{report['n_images']}**; corrupt: **{report['n_corrupt_images']}**",
         f"- Exact duplicate files: **{report['n_exact_duplicate_files']}**",
         f"- Dimensions: {report['image_dimensions']}; bit depths: {report['image_bit_depths']}",

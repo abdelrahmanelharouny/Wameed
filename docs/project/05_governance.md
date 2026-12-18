@@ -1,4 +1,4 @@
-# Wameed — Project Governance
+# Wameed Project Governance
 
 **Version:** 0.1 · **Date:** 2026-12-04 · Reference: master §25–§29.
 
@@ -75,3 +75,24 @@ M0 = G0 passed (project baseline) · M1 = clean data registry (S03) · M2 = firs
 
 ## 8. Open decisions (OD, from master §28) — tracked as GitHub issues
 OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical target · OD-04 field vs lab MVP · OD-05 module configuration · OD-06 excitation protocol (EE-owned) · OD-07 segmentation ontology freeze · OD-08 power target variable · OD-09 additional measured data · OD-10 frontend stack · OD-11 storage deployment · OD-12 user roles/security model · OD-13 release target.
+
+---
+
+## 9. Phase 4.1 governance addendum (2026-12-05)
+
+- **Licensing (WS6.5):** D-009 remains OPEN — no code license chosen yet; `pyproject.toml` keeps `license = {text = "TBD"}` and no LICENSE file is committed (nothing implies reuse rights). This is a maintainer decision, deliberately NOT invented by the implementer.
+- **Branch protection (WS6.5):** assessed and DOCUMENTED, not changed — repository admin settings require explicit owner authorization; current branches (`main`, `phase4`, `phase4.1-hardening`) are unprotected. Recommended (owner action): protect `main` (require PR + CI), enable the CI workflow's status checks.
+- **Review-only PR workflow (G2):** automated PR creation did not persist during the assisted Phase 4 session (4 attempts; connector write path blocked, `gh` CLI unavailable — recorded in `reports/final_handover_report.md`). The complete Phase 4 PR body is preserved at `reports/phase4_pr_description.md` for manual opening. Phase 4.1 follows the same rule: dedicated branch, NO merge into `main`, no history rewrites.
+- **New decisions:** D-014..D-019 (see `docs/decisions/decision_log.md`).
+
+
+---
+
+## 10. Phase 5 governance addendum — Classification Baseline
+
+- **Scope lock:** ELPV is used for four-level cell severity-proxy classification only. It does not supply physical defect-type ground truth. Predictions must not be relabelled as crack/finger/busbar/corrosion diagnoses.
+- **Baseline lock:** compare HOG+balanced RBF-SVM with one grayscale ResNet-18 trained from scratch. No model zoo sweep or unreviewed augmentation is in scope.
+- **Leakage gate:** the exact local split manifest must match the committed SHA-256 summary; near-duplicate groups and exact image hashes must not cross partitions. ELPV lacks per-image module identity, so module-level/cross-module validation is not possible and must not be claimed.
+- **Calibration gate:** temperature scaling and the `UNCERTAIN` threshold are fitted on validation only. Test is a one-time held-out report and is excluded from tuning/model selection.
+- **License boundary:** ELPV image data is CC BY-NC-SA 4.0. Keep raw files, full local split manifest, trained weights and predictions outside Git. Commercial use or redistribution requires a separate rights review.
+- **Phase 5 status:** the implementation and synthetic code preflight are delivered on `phase5-classification-baseline`; the real-data scientific acceptance gate remains **OPEN/BLOCKED** until both models are trained on authorized ELPV data and metrics/error cases are reviewed. Do not advance to a generalized classification claim or close the gate based only on synthetic tests.

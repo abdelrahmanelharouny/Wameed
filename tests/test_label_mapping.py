@@ -1,7 +1,6 @@
 """Native-to-canonical mapping tests against the real project mapping files."""
 from __future__ import annotations
 
-from pathlib import Path
 
 import pytest
 

@@ -1,0 +1,17 @@
+# Imaging pipeline — ELPV (cell-level, pre-corrected 300x300)
+# Master §12.3 rule: pre-corrected cell images are NEVER re-rectified.
+pipeline:
+  mode: cell_level
+  stages: [validate, quality, enhance, features]
+params:
+  quality:
+    threshold_source: "configs/imaging/quality_thresholds.yaml (placeholder defaults)"
+  enhance:
+    ops: []          # no enhancement by default: source preserved; ops are ablation-tested first
+  features:
+    hog_orientations: 9
+    hog_pixels_per_cell: [16, 16]
+    hog_cells_per_block: [2, 2]
+    lbp_p: 8
+    lbp_r: 1.0
+  grid: {}           # unused in cell_level mode
