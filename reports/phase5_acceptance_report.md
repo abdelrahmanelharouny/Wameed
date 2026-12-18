@@ -1,9 +1,7 @@
 # Phase 5 Acceptance Report — Classification Baseline
 
-**Status:** implementation preflight delivered; scientific/data acceptance remains **BLOCKED** pending authorized ELPV execution.  
-**Branch:** `phase5-classification-baseline`  
-**Base branch:** `phase4.1-hardening`  
-**Merge:** not performed
+**Status:** Phase 5.0 software implementation is integrated into `main`; real-data scientific acceptance remains **BLOCKED** pending authorized ELPV execution.  
+**Integration:** PR #4 into `main` (2026-12-18).
 
 | ID | Acceptance criterion | Evidence | Verdict |
 |---|---|---|---|

@@ -108,3 +108,13 @@ Format: ID · date · context · options · decision · consequences · evidence
 **Context:** Workstream 3.4 review found the SNR proxy (Laplacian-MAD) conflates sensor noise with real EL texture (underestimates SNR on textured cells) and the border-ring proxy fires on modules whose cells reach the frame edge; exposure thresholds are u8-scale by convention; camera-specific calibration metadata is required before any production threshold.
 **Decision:** interpretations and limits are documented in `quality.py` (module docstring) and every verdict records `bit_depth_basis`; NO new thresholds invented — placeholders (D-012) stand. A camera profile (black/white levels, gain, exposure) becomes MANDATORY before calibrated thresholds exist; until then all gate verdicts are triage-only.
 **Status:** Active.
+
+## D-020 · 2026-12-18 · Main is the sole integration branch
+**Context:** phase-specific branches accumulated completed work and made project state difficult to read.
+**Decision:** `main` is the single source of truth and CI push trigger. Completed Phase 4.1–4.3 and Phase 5.0 work was consolidated through PR #4. New project commits follow the user's main-first workflow; temporary branches are used only when isolation/review is materially useful.
+**Consequences:** docs and workflows must not imply that completed implementation lives on historical phase branches. **Status:** Active.
+
+## D-021 · 2026-12-18 · MSPS as Phase 6 binary defect-region source
+**Context:** PVEL-AD has 12 native box classes but retains an institutional access request; several other EL datasets have unresolved licenses. MSPS provides a newer, accessible binary expert-mask corpus and a declared CC BY 4.0 license.
+**Decision:** use MSPS (DOI 10.5281/zenodo.21549573) for an initial one-class defect-region detector by converting 8-connected mask components to boxes. Do not infer defect subtypes or claim native instance annotations. Keep PVEL-AD as a future multi-class source after written access/license clearance.
+**Consequences:** Phase 6 target semantics are intentionally limited; source-group identifiers are not documented, so no group-disjoint split claim. Raw data and trained weights remain outside Git. **Status:** Active, empirical execution pending local archive.

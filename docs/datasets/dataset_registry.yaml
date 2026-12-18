@@ -1,7 +1,7 @@
 # Wameed Dataset Registry — authoritative machine-readable record (DATA-001)
 # Verification date: 2026-12-04. Evidence = what was actually checked, not what
 # secondary summaries claim. Statuses follow wameed.data.registry enums.
-version: "2026-12-04.2"
+version: "2026-12-18.3"
 datasets:
   - id: elpv
     name: ELPV (ZAE Bayern) — defective solar cell EL benchmark
@@ -87,6 +87,30 @@ datasets:
       - "Boxes are not pixel masks; never treat as defect area."
       - "Extreme long-tail classes cannot support general claims."
       - "Test-set evaluation historically via Kaggle competition (pvelad)."
+  - id: msps
+    name: MSPS — Monocrystalline Silicon Photovoltaic Cell Defect Segmentation
+    source_url: "https://doi.org/10.5281/zenodo.21549573"
+    license_status: open_commercial_ok
+    access_status: open_download
+    download_status: not_downloaded
+    role_in_wameed: "Phase 6 one-class defect-region detection baseline from mask-derived boxes"
+    native_annotation_format: "Binary pixel-level defect masks; Wameed derives 8-connected-component boxes"
+    derived_from: []
+    verified_on: "2026-12-18"
+    verification_evidence: >
+      Official companion repository README describes 1,500 production-line EL
+      crops at 640x590 px, official 1,000/500 train/test split, binary expert
+      masks, and a two-expert plus third-reviewer annotation protocol. The
+      repository README declares CC BY 4.0 and links the archival Zenodo record
+      DOI 10.5281/zenodo.21549573. The NLM Dataset Catalog indexes the record
+      with CC BY 4.0. The archive itself has not yet been downloaded or audited
+      in Wameed; actual folder layout, image-mask pairing, integrity and counts
+      must be checked before training.
+    limitations:
+      - "Binary masks do not contain fine-grained defect classes or native instance IDs."
+      - "Connected-component boxes are derived targets; they may merge touching regions or split disconnected physical defects."
+      - "Public dataset description does not provide module/source-sequence grouping identifiers; no group-disjoint claim is possible."
+      - "Monocrystalline cell crops only; no direct electrical or power-loss measurements."
   - id: pvel_s
     name: PVEL-S (Kaggle bundle) — solar cell defect segmentation
     source_url: "https://www.kaggle.com/datasets/yaozhang01182010/dataset-of-solar-cells-defect-segmentation"

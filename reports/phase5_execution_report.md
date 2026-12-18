@@ -1,9 +1,9 @@
 # Phase 5 Execution Report — Defect Classification Baseline
 
-**Branch:** `phase5-classification-baseline`  
-**Base:** `phase4.1-hardening` (contains merged Phase 4.2)  
+**Branch:** `main`  
+**Base:** consolidated `main` after PR #4  
 **Implementation version:** `phase5.0.0`  
-**Merge status:** not merged; review-only change set
+**Merge status:** integrated into `main`; real-data scientific acceptance remains pending
 
 ## Delivered implementation
 

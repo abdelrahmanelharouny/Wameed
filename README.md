@@ -8,7 +8,7 @@
 
 Wameed turns Electroluminescence (EL) images of photovoltaic cells/modules into traceable engineering diagnostics: image quality control → defect classification/detection/segmentation → geometric defect metrics → electrical connectivity analysis → **conditionally** calibrated power-loss estimation — with a hard rule that un-calibrated estimates are never presented as measured watts.
 
-**Current status:** Phase 0–4.2 are integrated on `phase4.1-hardening` (Phase 4.2 was merged there by PR #1). Phase 5 implementation is on the review branch `phase5-classification-baseline`; no Phase 5 PR merge has occurred. The Phase 5 code includes HOG+SVM and one grayscale ResNet-18 baseline, but the real-data scientific gate remains open until an authorized ELPV run is completed. Previous Phase 4.2 CI evidence: [run #23](https://github.com/abdelrahmanelharouny/Wameed/actions/runs/50363344264), 208 passed / 0 failed / 7 licensed-data skips on Python 3.10 and 3.12.
+**Current status (2026-12-18):** `main` is the single source of truth. PR #4 consolidated Phase 4.1–4.3 and Phase 5.0 software into `main`. Phase 5.1 adds an evidence validator, but scientific acceptance still requires authorized local ELPV training and domain review. Phase 6 adds a one-class MSPS defect-region detector; real-data training is pending the local MSPS archive. The consolidated main commit passed hosted CI: [run #63](https://github.com/abdelrahmanelharouny/Wameed/actions/runs/50377679739).
 
 ## Repository map
 
@@ -17,7 +17,7 @@ docs/
   project/          charter, scope, roles, research questions, governance, traceability map
   requirements/     SRS (FR/NFR/HW/ML/DATA/SAF) + traceability matrix
   datasets/         authoritative registry YAML, download/access procedures,
-                    eligibility & readiness policy, source-relationship & leakage analysis, 10 dataset cards
+                    eligibility & readiness policy, source-relationship & leakage analysis, 11 dataset cards
   hardware/         HW & imaging requirements, verified camera comparison,
                     acquisition protocol (SOP draft), camera abstraction spec, safety assessment, G2 EE review checklist
   imaging/          Phase 4 pipeline specification (rev 1.1: image-state, coordinates,
@@ -35,6 +35,8 @@ src/wameed/
   annotations/      ontology + label-mapping engine
   classification/   Phase 5: ELPV ordinal data preflight, HOG+SVM, grayscale ResNet-18,
                     validation-only calibration, uncertainty, error analysis, Model Cards
+  detection/        Phase 6: MSPS binary-mask adapter, component-to-box conversion,
+                    Faster R-CNN ResNet-50 FPN, one-class AP50/AP50:95 evaluation
   hardware/         CameraAdapter + MockCamera + FileImageSource (mock-first strategy)
   imaging/          Phase 4 + 4.1: Stage-0 validation + intensity/bit-depth policy (D-015),
                     quality gates (FR-004, documented interpretation limits D-019),
@@ -50,7 +52,8 @@ scripts/
                     exp_structure_robustness (Phase 4.1 controlled detector envelope)
   benchmarks/       bench_imaging (P50/P95 latency + memory; no real-time claims)
 tests/              automated pytest suite (including dataset-gated integration tests)
-CI                  GitHub Actions: core test matrix (Python 3.10/3.12) + Phase 5 CPU ML smoke job
+CI                  GitHub Actions: core matrix (Python 3.10/3.12) + Phase 5 CPU ML smoke,
+                    Phase 4.3 imaging tooling smoke + Phase 6 CPU detection smoke
 reports/            phase0-3 execution, foundation closeout, ELPV/SUPSI audit summaries,
                     phase4 acceptance, benchmarks, denoise-preservation experiment,
                     phase4.1 acceptance + execution reports
@@ -70,6 +73,16 @@ python scripts/data_audit/make_elpv_splits.py
 python scripts/experiments/exp_denoise_preservation.py
 python scripts/experiments/exp_structure_robustness.py
 python scripts/benchmarks/bench_imaging.py
+
+# Phase 5.1: real-data classification training and evidence validation
+pip install -e ".[imaging,ml,dev]"
+python scripts/data_audit/make_elpv_splits.py
+python scripts/train_phase5_elpv.py --models both
+python scripts/validate_phase5_acceptance.py
+
+# Phase 6: binary MSPS defect-region detector (requires the separately downloaded archive)
+pip install -e ".[imaging,detection,dev]"
+python scripts/train_phase6_msps.py --device auto
 # run the imaging pipeline on one image:
 python - <<'PY'
 from wameed.imaging import run_file
@@ -82,7 +95,7 @@ PY
 
 - **ELPV** audited locally: 2,624 images, 0 corrupt, 0 exact duplicates; severity distribution 0.0→1508 / 0.33→295 / 0.67→106 / 1.0→715; mono 1074 / poly 1550. **License CC BY-NC-SA 4.0 — non-commercial.** Perceptual near-duplicate detection (256-bit dHash): 4 clusters / 10 images share split groups; split manifest (seed 42): train 1836 / val 395 / test 393, 0 leakage-validation errors.
 - **SUPSI** downloaded (official Mendeley zip, SHA-256 recorded) + audited: 252 images, 0 corrupt, 0 duplicates; 84 measurement sets (cell 0.1: 38, 0.2: 46) with V/I/P tables; loader integration-tested. **License CC BY 4.0** — power labels are protocol-bound (L5: two physical cells, never independent samples).
-- **PVEL-AD** remains license-restricted (signed request form) despite a public Drive link; **CWRU OSF** currently lists no files; the cited **Jülich DOI is dead (404)**. All recorded in the registry; eligibility matrix in `docs/datasets/eligibility_policy.md`.
+- **PVEL-AD** remains access/license-gated despite a public Drive link; its README still requires a hand-signed institutional request form. **MSPS** is the selected Phase 6 source for one-class detection: 1,500 EL crops with binary expert masks and CC BY 4.0 declared by its companion repository; its archive has not yet been downloaded/audited in Wameed. **CWRU OSF** remains unavailable. All decisions are recorded in the dataset registry and eligibility policy.
 - Sony IMX462 (NIR STARVIS) and Allied Vision Goldeye G-033 InGaAs (900–1700 nm) are the verified camera candidates; no purchase before the camera evaluation test (HW-015) and EE approval (G2).
 - **Phase 4 (2026-12-04):** quality gates + classical CV implemented; denoising experiment proves gaussian/median blur ERASE 1-px cracks while CLAHE/NLM/bilateral preserve them; warped-module geometry recovers the 2×3 grid exactly; metallization detector (top-hat + components + auto width split) finds busbars exactly on all synthetic modules; quality thresholds are documented placeholders pending camera calibration (D-012).
 - **Phase 4.1 (2026-12-05):** hardening & verification — enhancement outputs propagate downstream (D-014); uint16 conversion uses an explicit fixed-range policy (D-015); four-frame coordinate tracking (D-016); decomposed grid acceptance (D-017); explicit failure and partial-result reporting (D-018); metric interpretation limits (D-019); independent homography validation on synthetic ground truth. Evidence: `reports/phase4.1_acceptance_report.md`.
@@ -111,10 +124,14 @@ PY
 Repository code license: **TBD** (decision D-009 — team decision pending; no license file is committed to avoid implying rights). Dataset licenses are tracked per-dataset in the registry.
 
 
-## Phase 5 — ELPV classification baseline
+## Phase 5.1 — ELPV real-data classification acceptance
 
-Phase 5's implementation branch contains the ELPV four-level ordinal severity baseline: HOG+balanced RBF-SVM compared with one from-scratch grayscale ResNet-18. The pipeline verifies the pinned split manifest and exact image hashes, selects/checkpoints using validation only, calibrates confidence and the `UNCERTAIN` threshold using validation only, and emits per-class/ordinal/calibration/subgroup/error/latency reports plus Model Cards.
+The HOG+balanced RBF-SVM and from-scratch grayscale ResNet-18 implementations are integrated into `main`. Phase 5.1 adds an evidence-package validator that checks the exact ELPV split, image hashes, both checkpoints, same held-out test population, all four severity levels, finite metrics, prediction rows, and validation-only selection/calibration. Run `python scripts/validate_phase5_acceptance.py` after the real ELPV training command. A clean validator report is only READY FOR DOMAIN REVIEW; it does not automatically approve the model or close the scientific gate.
 
-**Important:** this is severity-proxy classification, not physical defect-type recognition. ELPV has no image-level module IDs; the split is near-duplicate-group-disjoint, not cross-module. Real ELPV training and held-out evaluation have not been run in the assisted environment, so no measured accuracy is claimed and scientific acceptance remains blocked pending local licensed-data execution.
+ELPV remains severity-proxy classification, not physical defect-type recognition. It lacks per-image module IDs, so the split is near-duplicate-group-disjoint rather than cross-module. The actual local ELPV images and full split manifest are not committed. No real-data accuracy is claimed until both models are trained and reviewed.
 
-Execution: `pip install -e ".[imaging,ml,dev]"` then `python scripts/train_phase5_elpv.py --models both`. See the Phase 5 model guide for data requirements and outputs.
+## Phase 6 — MSPS binary defect-region detection
+
+Phase 6 adds a one-class Faster R-CNN ResNet-50 FPN baseline using MSPS. MSPS supplies expert binary segmentation masks, not native instance boxes or 12 fine-grained classes. Wameed converts 8-connected mask components into derived boxes and predicts one class, `defect_region`. The official 1,000/500 train/test partition is retained; validation is carved from the training pool only. The dataset description does not supply source-module grouping identifiers, so no group-disjoint claim is made.
+
+Download and extract the MSPS Zenodo archive locally, pair image/mask files by stem, and run `python scripts/train_phase6_msps.py`. Raw data and model outputs remain outside Git. No real AP score is claimed until the archive is audited, training is run and held-out predictions are reviewed. See `docs/models/phase6_msps_detection_baseline.md` and `reports/phase6_execution_report.md`.

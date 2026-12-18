@@ -1,7 +1,7 @@
 # Phase 4.3 — Real-Data Validation & Threshold Calibration
 
-**Implementation state:** tooling and regression coverage implemented on \`phase4.3-real-data-validation\`.
-**Hosted CI:** PASS — run #56.
+**Implementation state:** tooling and regression coverage integrated into `main` by PR #4 (2026-12-18).
+**Hosted CI:** PASS — run #56 and main consolidation run #63.
 **Scientific acceptance:** BLOCKED pending authorized camera/reference data.
 
 ## Delivered in this branch
@@ -77,6 +77,6 @@ The 9 skips per full-suite interpreter are explicit: 7 ELPV/SUPSI integration te
 - ELPV and SUPSI data-gated integration checks remain separate; dataset-license obligations are unchanged.
 - No real-camera image, private split, model weight, or derived private prediction is added to this branch.
 
-## Merge recommendation
+## Integration status
 
-CI success establishes the implementation's automated software checks; it does **not** establish scientific acceptance. Keep the Draft PR unmerged until the real camera/cell/module evidence is run and reviewed. A code merge cannot convert a missing-data gate into a pass.
+The Phase 4.3 implementation is integrated into `main` through PR #4. CI success establishes automated software checks only; it does **not** establish scientific acceptance. The real camera/cell/module evidence must still be run and reviewed. A code merge cannot convert a missing-data gate into a pass.

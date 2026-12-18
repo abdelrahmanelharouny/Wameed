@@ -12,7 +12,7 @@
 | P3 Data platform | Loaders, ontology, splits, tests | **G3:** a second developer can reproduce data preparation from docs + authorized files |
 | P4 Quality & classical CV | Preprocessing, quality gates | Transformations do not distort crack geometry |
 | P5 Classification | ELPV baseline | Documented performance on non-leaked split with stated limits |
-| P6 Detection | PVEL-AD baseline | Per-class results visible; rare classes not hidden |
+| P6 Detection | MSPS binary defect-region baseline; PVEL-AD multi-class work is access-gated | Held-out AP50/AP50:95, with derived-box and one-class limits explicit |
 | P7 Segmentation | U-Net → SegFormer | No generalization claim without external test |
 | P8 Geometry | Metrics engine | Metrics agree with manual references |
 | P9 Connectivity | Topology graph | Graph connectivity ≠ power loss without calibration |
@@ -26,7 +26,7 @@
 
 ## 2. Sprint plan (2-week cadence, S01–S16, master §26)
 
-S01 charter/scope/risk → S02 dataset download/inventory → S03 labels/dedup/splits → S04 preprocessing & quality baseline → S05 ELPV classifier → S06 UCF/Benchmark segmentation → S07 PVEL-AD detector → S08 cell/module geometry → S09 geometry metrics → S10 electrical graph prototype → S11 SUPSI parsing/calibration → S12 camera adapter/mock stream → S13 real-time inference/optimization → S14 dashboard live view → S15 reports/security/integration → S16 HIL/field validation/release.
+S01 charter/scope/risk → S02 dataset download/inventory → S03 labels/dedup/splits → S04 preprocessing & quality baseline → S05 ELPV classifier + Phase 5.1 real-data acceptance → S06 UCF/Benchmark segmentation (license-gated) → S07 MSPS binary defect-region detection; PVEL-AD fine-grained detection after access approval → S08 cell/module geometry → S09 geometry metrics → S10 electrical graph prototype → S11 SUPSI parsing/calibration → S12 camera adapter/mock stream → S13 real-time inference/optimization → S14 dashboard live view → S15 reports/security/integration → S16 HIL/field validation/release.
 **Power-loss calibration and field pilot may require extra sprints; they are never compressed to fit a schedule.**
 
 ## 3. Milestones
@@ -63,7 +63,7 @@ M0 = G0 passed (project baseline) · M1 = clean data registry (S03) · M2 = firs
 | ID | Dependency | Blocks | Status |
 | --- | --- | --- | --- |
 | DEP-001 | GitHub repository access (owner creates repo) | All pushes | **Owner action pending** |
-| DEP-002 | PVEL-AD signed request form | S07 detection work | Not started |
+| DEP-002 | PVEL-AD signed request form and written terms | Fine-grained multi-class detection | Access/license gate open |
 | DEP-003 | Kaggle account for PVEL-S + license clarity | PVEL-S experiments | Not started |
 | DEP-004 | DuraMat/CWRU re-check | External crack/module tests | Re-check scheduled |
 | DEP-005 | Qualified EE approval | Any energized hardware work | Not started |
@@ -96,3 +96,13 @@ OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical 
 - **Calibration gate:** temperature scaling and the `UNCERTAIN` threshold are fitted on validation only. Test is a one-time held-out report and is excluded from tuning/model selection.
 - **License boundary:** ELPV image data is CC BY-NC-SA 4.0. Keep raw files, full local split manifest, trained weights and predictions outside Git. Commercial use or redistribution requires a separate rights review.
 - **Phase 5 status:** the implementation and synthetic code preflight are delivered on `phase5-classification-baseline`; the real-data scientific acceptance gate remains **OPEN/BLOCKED** until both models are trained on authorized ELPV data and metrics/error cases are reviewed. Do not advance to a generalized classification claim or close the gate based only on synthetic tests.
+
+---
+
+## 11. Main-branch consolidation and Phase 5.1 / Phase 6 addendum (2026-12-18)
+
+- **Repository source of truth:** `main` is the only active integration branch. PR #4 merged the completed Phase 4.1–4.3 and Phase 5.0 implementation line into `main`; old phase branches are historical references, not integration targets. CI push triggers are restricted to `main`; pull requests are still supported when isolation is useful.
+- **Phase 5.1:** implementation/evidence validation is added. Scientific acceptance remains BLOCKED until the authorized local ELPV images and pinned full split manifest are used to train both baselines, held-out outputs pass the validator, and a domain owner reviews error analysis and Model Cards.
+- **Phase 6:** MSPS is the selected source for a one-class defect-region detector. Binary masks are converted to 8-connected component boxes. This is not PVEL-AD's multi-class task. The MSPS archive must be downloaded and audited before real training; no real-data acceptance is recorded from synthetic tests.
+- **License boundary:** MSPS companion repository declares CC BY 4.0; cite the Zenodo DOI and authors. The PVEL-AD request process and written terms remain mandatory for any PVEL-AD use.
+- **Evidence language:** hosted CI and synthetic tests prove software contracts only. They do not close real-data scientific or field-acceptance gates.

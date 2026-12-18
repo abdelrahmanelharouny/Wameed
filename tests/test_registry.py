@@ -7,11 +7,11 @@ from wameed.data.registry import DatasetRegistry
 EXPECTED_IDS = {
     "elpv", "ucf_el_defect", "benchmarkelimages", "pvel_ad", "pvel_s",
     "supsi_pv_el_hdr_bw", "duramat_crack_benchmark", "cwru_sdle_full_module",
-    "solar_cell_segmentation", "julich_zae",
+    "solar_cell_segmentation", "julich_zae", "msps",
 }
 
 
-def test_registry_loads_all_ten_datasets(registry_path):
+def test_registry_loads_all_eleven_datasets(registry_path):
     reg = DatasetRegistry.load_yaml(registry_path)
     assert set(reg.entries) == EXPECTED_IDS
     assert reg.validate() == []
@@ -71,3 +71,11 @@ datasets:
     p.write_text(yaml_text, encoding="utf-8")
     reg = DatasetRegistry.load_yaml(p)
     assert any("duplicate dataset id" in e for e in reg.validate())
+
+def test_msps_entry_records_binary_mask_and_cc_by_license(registry_path):
+    reg = DatasetRegistry.load_yaml(registry_path)
+    entry = reg.get("msps")
+    assert entry.license_status == "open_commercial_ok"
+    assert entry.download_status == "not_downloaded"
+    assert "binary" in entry.native_annotation_format.lower()
+    assert "CC BY 4.0" in entry.verification_evidence

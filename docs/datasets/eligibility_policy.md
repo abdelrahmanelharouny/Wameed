@@ -50,3 +50,21 @@ Legend: **READY** = authorized + locally verified; **PENDING** = authorized but 
 - `wameed.data.loaders` refuses to invent loaders for datasets whose native files are absent.
 - `wameed.data.duplicates` + `wameed.data.splits` enforce leakage governance before any training use (near-duplicate clusters share split groups; SHA-256 cross-split check).
 - Split manifests are immutable JSON with seed + policy; `validate_split_manifest` must return `[]` before any training run (checked in `scripts/data_audit/make_elpv_splits.py`, exit code 2 on failure).
+
+## 4. Phase 6 MSPS eligibility addendum (verified 2026-12-18)
+
+MSPS (DOI 10.5281/zenodo.21549573) is the selected source for the first Phase 6 detection baseline. Its companion repository declares CC BY 4.0 and documents 1,500 EL crops, an official 1,000/500 split, and binary expert masks. The archive has not yet been downloaded or audited in Wameed; the registry therefore records it as open for download but not downloaded locally.
+
+Permitted baseline scope:
+- One binary foreground category: `defect_region`.
+- Convert 8-connected components in the binary expert masks into XYXY boxes.
+- Preserve the official test split; carve validation from official train only.
+- Cite the DOI and accompanying work; preserve CC BY 4.0 attribution requirements.
+
+Prohibited claims:
+- Do not imply MSPS provides 12 defect classes or native instance-level boxes.
+- Do not call mask-derived boxes independent human box annotations.
+- Do not claim group-disjoint, unseen-module, multi-camera, electrical, or power-loss validation.
+- Do not commit the dataset, masks, predictions, or trained weights.
+
+PVEL-AD remains the candidate for a later fine-grained multi-class detection task only after its request and license conditions are explicitly satisfied.

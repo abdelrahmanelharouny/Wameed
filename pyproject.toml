@@ -32,6 +32,12 @@ imaging = [
     "opencv-python-headless>=4.8",
     "scikit-image>=0.22",
 ]
+detection = [
+    "numpy>=1.24",
+    "opencv-python-headless>=4.8",
+    "torch>=2.2,<3",
+    "torchvision>=0.17,<1",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

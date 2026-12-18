@@ -7,11 +7,6 @@ on:
   push:
     branches:
       - main
-      - phase4
-      - phase4.1-hardening
-      - phase4.2-preflight-fixes
-      - phase5-classification-baseline
-      - phase4.3-real-data-validation
   pull_request:
   workflow_dispatch:
 
@@ -104,8 +99,8 @@ jobs:
         run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Install Wameed ML extras
         run: pip install -e ".[imaging,dev,ml]"
-      - name: Run Phase 5 synthetic ML and ELPV adapter tests
-        run: pytest -rs tests/test_loaders_elpv.py tests/test_phase5_labels.py tests/test_phase5_metrics.py tests/test_phase5_models.py --junitxml=phase5-ml-results.xml
+      - name: Run Phase 5 synthetic ML, acceptance and ELPV adapter tests
+        run: pytest -rs tests/test_loaders_elpv.py tests/test_phase5_labels.py tests/test_phase5_metrics.py tests/test_phase5_models.py tests/test_phase5_acceptance.py --junitxml=phase5-ml-results.xml
       - name: Upload Phase 5 ML results
         if: always()
         uses: actions/upload-artifact@v4
@@ -131,3 +126,22 @@ jobs:
         run: pytest -q tests/test_phase43_calibration.py tests/test_phase43_reference_validation.py
       - name: Run synthetic performance smoke
         run: python scripts/benchmarks/bench_phase43_imaging.py --repeats 1 --sizes 128 --output /tmp/phase43-smoke.json
+  
+  detection-smoke:
+    name: Phase 6 detection smoke (Python 3.12, CPU)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install CPU PyTorch and TorchVision
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install torchvision --index-url https://download.pytorch.org/whl/cpu
+      - name: Install Wameed detection dependencies
+        run: pip install -e ".[imaging,dev,detection]"
+      - name: Run Phase 6 synthetic detection contract tests
+        run: pytest -q tests/test_phase6_detection.py

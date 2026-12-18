@@ -1,0 +1,43 @@
+version: 1
+experiment: phase6-msps-binary-defect-region-detection
+dataset:
+  id: msps
+  doi: 10.5281/zenodo.21549573
+  license: CC-BY-4.0
+  official_split:
+    train_images: 1000
+    test_images: 500
+  mask_semantics: binary
+  target_derivation: 8-connected components to XYXY boxes
+  foreground_classes: [defect_region]
+  group_disjoint: false
+  group_disjoint_reason: public source description lacks module/sequence group ids
+split:
+  seed: 42
+  validation_fraction: 0.15
+  stratify_by_image_level_defect_presence: true
+  preserve_official_test: true
+  test_used_for_selection: false
+model:
+  architecture: fasterrcnn_resnet50_fpn
+  pretrained: false
+  num_classes_including_background: 2
+  min_size: 640
+  max_size: 960
+  score_threshold_for_prf: 0.5
+  min_component_area: 1
+training:
+  optimizer: SGD
+  learning_rate: 0.005
+  momentum: 0.9
+  weight_decay: 0.0005
+  epochs: 12
+  batch_size: 2
+  scheduler: step_lr
+  scheduler_gamma: 0.2
+selection:
+  primary_metric: validation_AP50
+  tie_break: validation_AP50_95
+outputs:
+  directory: model_artifacts/phase6/msps
+  commit_weights_to_git: false
