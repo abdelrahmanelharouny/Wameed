@@ -53,15 +53,15 @@ Topology manifest schema is wameed.topology-annotations.v1. Each sample must be 
 
 ## Phase 10 — protocol-specific defect-to-power calibration
 
-The supervised target is paired relative power loss from reference and observed measurements for the same physical specimen and declared protocol. The model uses a non-negative linear calibration of five visual features: defect area fraction, crack length normalized by cell diagonal, interrupted-finger fraction, disconnected-finger fraction and busbar discontinuity count. Measurement uncertainty is propagated to sample weights.
+The supervised target is paired relative power loss from reference and observed measurements for the same physical specimen and declared protocol. The model is a non-negative linear empirical calibration (not a PV equivalent-circuit or diode-physics model) of five visual features: defect area fraction, crack length normalized by cell diagonal, interrupted-finger fraction, disconnected-finger fraction and busbar discontinuity count. Measurement uncertainty is propagated to within-specimen weights, which are normalized so repeated measurements do not give one physical specimen more total influence than another.
 
-The software enforces at least eight independent physical specimens; no specimen overlap between calibration and held-out test; one measurement protocol, matched reference/observed condition ID and instrument calibration per pair and per calibration set; non-negative valid feature values; and full-rank feature variation. The model is fit with non-negative least squares and zero intercept. Test metrics are reported once on held-out specimens and are not used to select the model. Prediction requires an exact protocol ID, instrument-calibration ID and one of the calibrated measurement-condition IDs; mismatches are rejected. Predictions outside training feature ranges are explicitly flagged.
+The software enforces at least eight independent physical specimens; no specimen overlap between calibration and held-out test; one measurement protocol, matched reference/observed condition ID and instrument calibration per pair and per calibration set; non-negative valid feature values; and full-rank feature variation. The model is fit with non-negative least squares and zero intercept. Full-rank variation is required across specimen-level feature means, not merely across repeated readings from a single cell. Test metrics are reported once on held-out specimens and are not used to select the model. Prediction requires an exact protocol ID, instrument-calibration ID and the single calibrated measurement condition ID; mismatches are rejected. Predictions outside training feature ranges are explicitly flagged.
 
 This is protocol-specific calibration, not a universal physics model or externally validated Pmax predictor. Eight specimens is a minimum software gate, not a statistical sufficiency claim. SUPSI contains repeated measurement sets from two physical cells, so it remains descriptive proof-of-concept only.
 
     python scripts/preflight_datasets.py --require-power-loss-calibration
     pip install -e ".[power]"
-python scripts/calibrate_phase10_power_model.py data/annotations/electrical/power_loss_calibration.json
+    python scripts/calibrate_phase10_power_model.py data/annotations/electrical/power_loss_calibration.json
 
 The existing measurement_pairs.json runner remains a measured V x I comparison path; it is not the predictive defect-to-power model.
 

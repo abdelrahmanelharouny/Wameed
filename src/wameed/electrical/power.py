@@ -78,6 +78,10 @@ def compare_measured_power(
     observed: ElectricalMeasurement,
 ) -> dict:
     """Compare two measured operating points only when provenance is comparable."""
+    if reference.measurement_id == observed.measurement_id:
+        raise ValueError(
+            "reference and observed measurements must have distinct measurement_id values"
+        )
     mismatches = [
         field_name for field_name in (
             "specimen_id", "condition_id", "protocol_id", "instrument_calibration_id"

@@ -20,6 +20,8 @@ def test_graph_connects_two_busbars_through_one_observed_finger():
     result = analyze_conductor_graph(fingers, busbars)
     assert result["graph"]["node_count"] == 3
     assert result["graph"]["edge_count"] == 2
+    assert result["connected_component_count"] == 1
+    assert result["connected_components"][0]["node_ids"] == ["B001", "B002", "F0001"]
     assert result["visible_connected_busbar_pairs"] == [["B001", "B002"]]
     assert result["busbar_pair_paths"][0]["shortest_path_node_ids"] == [
         "B001", "F0001", "B002"
@@ -36,6 +38,8 @@ def test_reviewed_interruption_splits_visible_path_between_busbars():
         fingers, busbars, reviewed_interruption_mask=interruption
     )
     assert result["graph"]["edge_count"] == 2
+    assert result["connected_component_count"] == 2
+    assert all(component["edge_count"] == 1 for component in result["connected_components"])
     assert result["visible_unconnected_busbar_pairs"] == [["B001", "B002"]]
     assert result["observed_counts"]["finger_segments_after_reviewed_exclusions"] == 2
     assert result["c06_asserted"] is False

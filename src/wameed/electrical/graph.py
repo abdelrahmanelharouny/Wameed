@@ -185,18 +185,42 @@ def analyze_conductor_graph(
             else:
                 connected_pairs.append([left, right])
 
-    connected_nodes = set()
-    for start in adjacency:
-        if start in connected_nodes:
+    node_lookup = {node["node_id"]: node for node in nodes}
+    visited_nodes: set[str] = set()
+    connected_components = []
+    for start in sorted(adjacency):
+        if start in visited_nodes:
             continue
         queue = deque([start])
-        connected_nodes.add(start)
+        visited_nodes.add(start)
+        component_node_ids = []
         while queue:
             current = queue.popleft()
-            for neighbour in adjacency[current]:
-                if neighbour not in connected_nodes:
-                    connected_nodes.add(neighbour)
+            component_node_ids.append(current)
+            for neighbour in sorted(adjacency[current]):
+                if neighbour not in visited_nodes:
+                    visited_nodes.add(neighbour)
                     queue.append(neighbour)
+        component_node_ids.sort()
+        component_edges = [
+            edge for edge in edges
+            if edge["source"] in component_node_ids
+            and edge["target"] in component_node_ids
+        ]
+        connected_components.append({
+            "component_id": f"G{len(connected_components) + 1:03d}",
+            "node_ids": component_node_ids,
+            "busbar_node_ids": [
+                node_id for node_id in component_node_ids
+                if node_lookup[node_id]["kind"] == "observed_busbar_region"
+            ],
+            "finger_segment_node_ids": [
+                node_id for node_id in component_node_ids
+                if node_lookup[node_id]["kind"] == "observed_finger_segment"
+            ],
+            "edge_count": len(component_edges),
+            "isolated": len(component_edges) == 0,
+        })
 
     return {
         "schema_version": "wameed.conductor-graph.v1",
@@ -213,6 +237,8 @@ def analyze_conductor_graph(
             "nodes": nodes,
             "edges": edges,
         },
+        "connected_components": connected_components,
+        "connected_component_count": len(connected_components),
         "busbar_pair_paths": paths,
         "visible_connected_busbar_pairs": connected_pairs,
         "visible_unconnected_busbar_pairs": disconnected_pairs,

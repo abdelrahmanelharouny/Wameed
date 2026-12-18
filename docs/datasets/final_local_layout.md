@@ -188,7 +188,7 @@ power_loss_calibration.json uses schema wameed.power-loss-calibration-input.v1 a
 - reference_instrument_calibration_id, observed_instrument_calibration_id
 - features: defect_area_fraction, crack_length_mm_per_cell_diagonal, interrupted_finger_fraction, disconnected_finger_fraction, busbar_discontinuity_count
 
-All rows in one calibration set must use one protocol, one measurement condition and one instrument calibration. Prediction calls must repeat the exact protocol and instrument-calibration IDs, and must use a condition ID that appeared in the calibrated paired samples. The workflow requires at least eight independent physical specimens, a full-rank visual-feature design and at least two held-out specimens. Splitting is by specimen_id, not by image or repeated state. Eight is a minimum software gate, not a claim of statistical sufficiency for every study.
+All rows in one calibration set must use one protocol, one measurement condition and one instrument calibration. Feature values must come from the same specimen/condition's reviewed Phase 8/9 evidence; a generic MSPS binary defect mask must not be re-labelled as a crack or an electrical interruption. Prediction calls must repeat the exact protocol and instrument-calibration IDs, and must use a condition ID that appeared in the calibrated paired samples. The workflow requires at least eight independent physical specimens, a full-rank visual-feature design and at least two held-out specimens. Splitting is by specimen_id, not by image or repeated state. Eight is a minimum software gate, not a claim of statistical sufficiency for every study.
 
 Run:
 

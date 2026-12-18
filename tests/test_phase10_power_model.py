@@ -62,7 +62,7 @@ def test_power_model_uses_specimen_disjoint_calibration_and_test():
     )
     assert report["scientific_scope"]["held_out_specimens_used_for_model_fit"] is False
     assert report["metrics"]["independent_specimen_test"]["mae_percentage_points"] < 0.05
-    assert report["model"]["model_type"] == "nonnegative_linear_physics_informed_feature_calibration"
+    assert report["model"]["model_type"] == "nonnegative_linear_visual_feature_calibration"
 
 
 def test_power_model_rejects_two_cell_supsi_like_data_for_supervised_fit():
@@ -145,3 +145,23 @@ def test_power_model_rejects_mixed_conditions_across_specimens():
     manifest["samples"][0]["observed_condition_id"] = "ALT-CONDITION"
     with pytest.raises(PowerCalibrationError, match="one identical measurement condition"):
         fit_power_loss_calibration(manifest)
+
+
+def test_repeated_measurements_do_not_increase_one_specimens_total_fit_weight():
+    manifest = _manifest(specimen_count=12)
+    baseline = fit_power_loss_calibration(manifest, seed=5)
+    specimen_to_repeat = baseline["split"]["train_specimen_ids"][0]
+    original = next(
+        row for row in manifest["samples"] if row["specimen_id"] == specimen_to_repeat
+    )
+    repeated = dict(original)
+    repeated["measurement_id"] = original["measurement_id"] + "-repeat"
+    manifest["samples"].append(repeated)
+
+    repeated_fit = fit_power_loss_calibration(manifest, seed=5)
+    assert repeated_fit["model"]["specimen_balanced_uncertainty_weighting"] is True
+    for feature_name, coefficient in baseline["model"]["coefficients"].items():
+        assert repeated_fit["model"]["coefficients"][feature_name] == pytest.approx(
+            coefficient, abs=1e-8
+        )
+    assert repeated_fit["metrics"]["independent_specimen_test"]["independent_specimen_count"] == 2

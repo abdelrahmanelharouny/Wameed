@@ -1,4 +1,4 @@
-"""Specimen-disjoint, physics-constrained calibration of visual power-loss features."""
+"""Specimen-disjoint, uncertainty-weighted non-negative visual power-loss calibration."""
 from __future__ import annotations
 
 import hashlib
@@ -139,6 +139,29 @@ def _regression_metrics(observed: np.ndarray, predicted: np.ndarray) -> dict:
     return {"mae_percentage_points": mae, "rmse_percentage_points": rmse, "r2": r2}
 
 
+def _specimen_balanced_regression_metrics(
+    observed: np.ndarray,
+    predicted: np.ndarray,
+    specimen_ids: np.ndarray,
+) -> dict:
+    """Evaluate after averaging repeated observations within each specimen."""
+    unique_specimens = sorted(set(str(value) for value in specimen_ids))
+    specimen_observed = []
+    specimen_predicted = []
+    for specimen in unique_specimens:
+        selected = specimen_ids == specimen
+        specimen_observed.append(float(np.mean(observed[selected])))
+        specimen_predicted.append(float(np.mean(predicted[selected])))
+    return {
+        **_regression_metrics(
+            np.asarray(specimen_observed, dtype=np.float64),
+            np.asarray(specimen_predicted, dtype=np.float64),
+        ),
+        "independent_specimen_count": len(unique_specimens),
+        "aggregation": "mean of repeated paired measurements within each physical specimen",
+    }
+
+
 def fit_power_loss_calibration(
     source: str | Path | dict,
     *,
@@ -149,7 +172,9 @@ def fit_power_loss_calibration(
     """Fit a non-negative linear feature model and evaluate held-out specimens once.
 
     Each input row is a paired reference/damaged measurement for one physical
-    specimen under the same protocol and instrument calibration. The test split
+    specimen under the same protocol, condition and instrument calibration. Repeated
+    rows are uncertainty-weighted within each specimen, then normalized so each
+    physical specimen contributes equal total fitting weight. The test split
     is by specimen_id, never by measurement row. This is calibration within the
     supplied measurement domain, not external field generalization.
     """
@@ -204,11 +229,26 @@ def fit_power_loss_calibration(
     scales = np.asarray([FEATURE_SCALES[name] for name in FEATURE_NAMES], dtype=np.float64)
     x_train = features[train_mask] / scales
     y_train = targets[train_mask]
-    sample_weights = np.sqrt(weights[train_mask])
-    if len(x_train) < len(FEATURE_NAMES) or np.linalg.matrix_rank(x_train) < len(FEATURE_NAMES):
+    train_specimen_rows = np.asarray(specimen_ids, dtype=object)[train_mask]
+    raw_train_weights = weights[train_mask]
+    specimen_weight_sums = {
+        specimen: float(raw_train_weights[train_specimen_rows == specimen].sum())
+        for specimen in train_specimens
+    }
+    balanced_train_weights = np.asarray([
+        raw_weight / specimen_weight_sums[specimen]
+        for specimen, raw_weight in zip(train_specimen_rows, raw_train_weights)
+    ], dtype=np.float64)
+    sample_weights = np.sqrt(balanced_train_weights)
+
+    specimen_feature_means = np.stack([
+        features[train_mask][train_specimen_rows == specimen].mean(axis=0) / scales
+        for specimen in train_specimens
+    ])
+    if np.linalg.matrix_rank(specimen_feature_means) < len(FEATURE_NAMES):
         raise PowerCalibrationError(
-            "training feature matrix is rank-deficient; collect more independent variation "
-            "or reduce the declared feature set before fitting."
+            "specimen-level training feature matrix is rank-deficient; collect "
+            "independent specimen variation across the declared visual features."
         )
     coefficients, weighted_residual_norm = nnls(
         x_train * sample_weights[:, None],
@@ -216,10 +256,17 @@ def fit_power_loss_calibration(
     )
     x_test = features[test_mask] / scales
     y_test = targets[test_mask]
+    test_specimen_rows = np.asarray(specimen_ids, dtype=object)[test_mask]
     y_pred = x_test @ coefficients
     test_metrics = _regression_metrics(y_test, y_pred)
+    balanced_test_metrics = _specimen_balanced_regression_metrics(
+        y_test, y_pred, test_specimen_rows
+    )
     train_prediction = x_train @ coefficients
     train_metrics = _regression_metrics(y_train, train_prediction)
+    balanced_train_metrics = _specimen_balanced_regression_metrics(
+        y_train, train_prediction, train_specimen_rows
+    )
 
     train_ranges = {}
     out_of_domain = np.zeros(len(x_test), dtype=bool)
@@ -240,7 +287,7 @@ def fit_power_loss_calibration(
     split_bytes = json.dumps(split_record, sort_keys=True, separators=(",", ":")).encode()
     model = {
         "schema_version": "wameed.power-loss-calibration-model.v1",
-        "model_type": "nonnegative_linear_physics_informed_feature_calibration",
+        "model_type": "nonnegative_linear_visual_feature_calibration",
         "feature_names": list(FEATURE_NAMES),
         "feature_scales": FEATURE_SCALES,
         "coefficients": {
@@ -253,6 +300,11 @@ def fit_power_loss_calibration(
         "instrument_calibration_id": next(iter(instrument_ids)),
         "condition_id": next(iter(condition_ids)),
         "training_specimen_ids": train_specimens,
+        "specimen_balanced_uncertainty_weighting": True,
+        "weighting_semantics": (
+            "within-specimen inverse-variance weights are normalized so each physical "
+            "specimen contributes equal total training weight"
+        ),
         "calibration_input_sha256": hashlib.sha256(
             json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest(),
@@ -266,8 +318,10 @@ def fit_power_loss_calibration(
             "split_sha256": hashlib.sha256(split_bytes).hexdigest(),
         },
         "metrics": {
-            "calibration": train_metrics,
-            "independent_specimen_test": test_metrics,
+            "calibration_measurement_rows": train_metrics,
+            "calibration_specimen_balanced": balanced_train_metrics,
+            "independent_specimen_test": balanced_test_metrics,
+            "independent_measurement_rows_test": test_metrics,
             "weighted_training_residual_norm": float(weighted_residual_norm),
             "test_measurements_outside_training_feature_range": int(np.count_nonzero(out_of_domain)),
             "test_measurement_count": int(len(y_test)),
