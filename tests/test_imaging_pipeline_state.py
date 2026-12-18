@@ -258,3 +258,17 @@ def test_partial_cell_feature_failures_downgrade_report(tmp_path, monkeypatch):
     assert len(partial["failed_cells"]) == 1
     assert len(partial["available_cell_ids"]) == 5
     assert partial["expected_cell_count"] == 6
+
+
+
+def test_full_module_default_stages_include_enhancement(tmp_path):
+    config_path = tmp_path / "full_module.yaml"
+    config_path.write_text(
+        "pipeline:\n  mode: full_module\nparams: {}\n",
+        encoding="utf-8",
+    )
+    cfg = load_pipeline_config(config_path)
+    assert cfg["pipeline"]["stages"] == [
+        "validate", "quality", "enhance", "rectify",
+        "grid", "structures", "cell_features",
+    ]
