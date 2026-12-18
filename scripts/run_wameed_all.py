@@ -352,7 +352,37 @@ def main() -> int:
                 _run_step("phase9_10_evidence", evidence_command, run_dir, steps)
 
 
-        power_loss_input = annotation_root / "electrical" / "power_loss_calibration.json"
+        electrical_root = annotation_root / "electrical"
+        feature_review = electrical_root / "phase10_feature_review.json"
+        legacy_power_loss_input = electrical_root / "power_loss_calibration.json"
+        assembled_power_loss_input = run_dir / "phase10_power_loss_input.json"
+        if feature_review.is_file():
+            if args.skip_phase9_10_evidence:
+                raise RunStepError(
+                    "Phase 10 feature assembly requires Phase 9 topology evidence; "
+                    "remove --skip-phase9-10-evidence or omit phase10_feature_review.json"
+                )
+            geometry_report = run_dir / "phase8_calibrated_geometry.json"
+            topology_report = run_dir / "phase9_10_evidence" / "phase9_topology_report.json"
+            measurement_pairs = electrical_root / "measurement_pairs.json"
+            calibration_artifact = run_dir / "phase8_calibration.json"
+            _run_step(
+                "phase10_feature_assembly",
+                [
+                    sys.executable, str(REPO / "scripts/build_phase10_power_features.py"),
+                    "--geometry-report", str(geometry_report),
+                    "--topology-report", str(topology_report),
+                    "--feature-review", str(feature_review),
+                    "--measurement-pairs", str(measurement_pairs),
+                    "--calibration", str(calibration_artifact),
+                    "--output", str(assembled_power_loss_input),
+                ],
+                run_dir, steps,
+            )
+            power_loss_input = assembled_power_loss_input
+        else:
+            power_loss_input = legacy_power_loss_input
+
         if power_loss_input.is_file():
             _run_step(
                 "phase10_power_loss_model_calibration",
@@ -368,7 +398,7 @@ def main() -> int:
                 "step": "phase10_power_loss_model_calibration",
                 "status": "SKIPPED_NOT_CONFIGURED",
                 "expected_input": str(power_loss_input),
-                "reason": "requires paired electrical measurements from at least eight independent specimens under one protocol and instrument calibration",
+                "reason": "requires Phase 8/9-linked reviewed features and paired measurements from at least eight independent specimens under one protocol and instrument calibration",
             })
 
         if not args.skip_phase11_runtime:

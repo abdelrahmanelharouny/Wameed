@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -32,6 +33,9 @@ def main() -> int:
         if args.cell_grid is not None:
             grid_payload = json.loads(args.cell_grid.read_text(encoding="utf-8"))
             grid = CellGrid(**grid_payload)
+        cell_grid_record = None
+        if args.cell_grid is not None:
+            cell_grid_record = grid_payload
         rows = []
         for item in predictions.get("predictions", []):
             relative = Path(item["prediction_mask"])
@@ -49,12 +53,15 @@ def main() -> int:
             rows.append({
                 "sample_id": item["sample_id"],
                 "prediction_mask": str(relative),
+                "prediction_mask_sha256": hashlib.sha256(mask_path.read_bytes()).hexdigest(),
                 "metrics": measured,
             })
         report = {
             "schema_version": "wameed.phase8-calibrated-mask-report.v1",
             "source_phase7_experiment": str(experiment),
             "calibration_id": calibration["calibration_id"],
+            "calibration_record_sha256": calibration["record_sha256"],
+            "cell_grid": cell_grid_record,
             "sample_count": len(rows),
             "results": rows,
             "interpretation_limit": (

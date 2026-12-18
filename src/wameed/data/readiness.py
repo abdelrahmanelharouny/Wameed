@@ -9,6 +9,7 @@ from .loaders.supsi import SUPSIDatasetAdapter
 from ..segmentation.msps import MSPSMaskDataset
 from ..detection.coco import COCOBBoxDataset, PHASE6_CLASSES, split_by_specimen_group
 from ..electrical.power_model import validate_power_loss_calibration_input
+from ..electrical.features import validate_phase10_feature_review_manifest
 from ..electrical.evidence import (
     validate_electrical_manifest,
     validate_topology_manifest,
@@ -216,7 +217,95 @@ def check_dataset_readiness(
             required=require_detection_annotations,
         ))
 
-    power_manifest = root.parent / "annotations" / "electrical" / "power_loss_calibration.json"
+    electrical_root = root.parent / "annotations" / "electrical"
+    power_manifest = electrical_root / "power_loss_calibration.json"
+    feature_review_manifest = electrical_root / "phase10_feature_review.json"
+    feature_review_present = feature_review_manifest.is_file()
+    feature_review_ready = False
+    if feature_review_present:
+        try:
+            feature_review = validate_phase10_feature_review_manifest(feature_review_manifest)
+            required_sources = (
+                electrical_root / "measurement_pairs.json",
+                root.parent / "annotations" / "topology" / "manifest.json",
+                root.parent / "local" / "phase8" / "calibration_control_points.json",
+                root.parent / "local" / "phase8" / "cell_grid.json",
+            )
+            missing_sources = [str(path) for path in required_sources if not path.is_file()]
+            if missing_sources:
+                raise ValueError(
+                    "feature review requires linked electrical, topology, calibration and "
+                    f"cell-grid inputs; missing: {missing_sources}"
+                )
+            review_ids = {
+                row["sample_id"]: row["specimen_id"]
+                for row in json.loads(feature_review_manifest.read_text(encoding="utf-8"))["samples"]
+            }
+            topology_payload = json.loads(
+                (root.parent / "annotations" / "topology" / "manifest.json").read_text(encoding="utf-8")
+            )
+            topology_ids = {
+                row.get("sample_id") for row in topology_payload.get("samples", [])
+                if isinstance(row, dict)
+            }
+            electrical_payload = json.loads(
+                (electrical_root / "measurement_pairs.json").read_text(encoding="utf-8")
+            )
+            electrical_pairs = electrical_payload.get("pairs")
+            if electrical_payload.get("schema_version") != "wameed.electrical-measurement-pairs.v1" or not isinstance(electrical_pairs, list) or not electrical_pairs:
+                raise ValueError("measurement_pairs.json has no valid non-empty pairs list")
+            paired_samples = set()
+            for pair in electrical_pairs:
+                if not isinstance(pair, dict):
+                    raise ValueError("measurement_pairs.json entries must be objects")
+                sample_id = pair.get("sample_id")
+                if not isinstance(sample_id, str):
+                    raise ValueError("every electrical pair needs a top-level sample_id")
+                paired_samples.add(sample_id)
+            missing_electrical_samples = sorted(set(review_ids) - paired_samples)
+            if missing_electrical_samples:
+                raise ValueError(
+                    "reviewed visual samples are missing paired electrical measurements: "
+                    f"{missing_electrical_samples}"
+                )
+            missing_topology_samples = sorted(set(review_ids) - topology_ids)
+            if missing_topology_samples:
+                raise ValueError(
+                    "Phase 9 topology manifest is missing reviewed sample IDs: "
+                    f"{missing_topology_samples}"
+                )
+            for pair in electrical_pairs:
+                sample_id = pair.get("sample_id")
+                if not isinstance(sample_id, str) or sample_id not in review_ids:
+                    raise ValueError(
+                        f"electrical pair {pair.get('pair_id')} has no matching reviewed sample_id"
+                    )
+                if sample_id not in topology_ids:
+                    raise ValueError(
+                        f"Phase 9 topology manifest is missing sample_id {sample_id}"
+                    )
+                reference_specimen = pair.get("reference", {}).get("specimen_id")
+                observed_specimen = pair.get("observed", {}).get("specimen_id")
+                expected_specimen = review_ids[sample_id]
+                if reference_specimen != expected_specimen or observed_specimen != expected_specimen:
+                    raise ValueError(
+                        f"electrical pair specimen_id does not match reviewed sample {sample_id}"
+                    )
+            feature_review_ready = True
+            entries.append(_entry(
+                "phase10_visual_feature_review", feature_review_manifest, "READY",
+                "reviewed feature counts and crack-mask hashes validated; linked Phase 8/9 "
+                "and electrical sources are present for full-run assembly",
+                required=require_power_loss_calibration,
+                reviewed_samples=feature_review["reviewed_sample_count"],
+                calibration_id=feature_review["calibration_id"],
+            ))
+        except Exception as exc:
+            entries.append(_entry(
+                "phase10_visual_feature_review", feature_review_manifest, "INVALID",
+                str(exc), required=require_power_loss_calibration,
+            ))
+
     if power_manifest.is_file():
         try:
             power_readiness = validate_power_loss_calibration_input(power_manifest)
@@ -234,11 +323,20 @@ def check_dataset_readiness(
                 "phase10_power_loss_calibration", power_manifest, "INVALID",
                 str(exc), required=require_power_loss_calibration,
             ))
+    elif feature_review_ready:
+        entries.append(_entry(
+            "phase10_power_loss_calibration", power_manifest, "READY",
+            "Phase 10 input will be assembled during the full run from Phase 8 calibrated "
+            "geometry, Phase 9 topology evidence, reviewed feature counts and matched "
+            "electrical measurement pairs",
+            required=require_power_loss_calibration,
+            input_assembly="DEFERRED_UNTIL_PHASE8_AND_PHASE9_OUTPUTS_EXIST",
+        ))
     else:
         entries.append(_entry(
             "phase10_power_loss_calibration", power_manifest,
             "MISSING_OR_INVALID" if require_power_loss_calibration else "NOT_CONFIGURED",
-            "optional calibrated-model input not supplied; requires paired measurements from at least eight independent physical specimens",
+            "neither a direct calibration input nor a complete reviewed feature-assembly input was supplied; requires paired measurements from at least eight independent physical specimens",
             required=require_power_loss_calibration,
         ))
 
@@ -280,6 +378,16 @@ def check_dataset_readiness(
                 grid = CellGrid(
                     **json.loads(cell_grid_path.read_text(encoding="utf-8"))
                 )
+            if feature_review_present and grid is None:
+                raise ValueError("Phase 10 feature assembly requires local/phase8/cell_grid.json")
+            if feature_review_present:
+                review_payload = json.loads(
+                    feature_review_manifest.read_text(encoding="utf-8")
+                )
+                if review_payload.get("calibration_id") != calibration["calibration_id"]:
+                    raise ValueError(
+                        "Phase 10 feature review calibration_id does not match fitted Phase 8 calibration"
+                    )
             entries.append(_entry(
                 "phase8_planar_calibration", calibration_root, "READY",
                 "fit fiducials and independent check fiducials passed calibration tolerances",
@@ -294,7 +402,11 @@ def check_dataset_readiness(
                 str(exc),
             ))
     else:
-        status = "INVALID" if cell_grid_path.exists() else "NOT_CONFIGURED"
+        status = (
+            "MISSING_OR_INVALID" if feature_review_present
+            else "INVALID" if cell_grid_path.exists()
+            else "NOT_CONFIGURED"
+        )
         entries.append(_entry(
             "phase8_planar_calibration", calibration_root, status,
             "cell_grid.json was supplied without its required calibration_control_points.json"
@@ -314,14 +426,14 @@ def check_dataset_readiness(
             "topology_annotations",
             root.parent / "annotations" / "topology",
             ("manifest.json",),
-            require_topology_annotations,
+            require_topology_annotations or feature_review_present,
             "independently reviewed finger/busbar annotation manifest",
         ),
         (
             "electrical_measurement_pairs",
             root.parent / "annotations" / "electrical",
             ("measurement_pairs.json",),
-            require_electrical_pairs,
+            require_electrical_pairs or feature_review_present,
             "specimen- and protocol-matched electrical comparison manifest",
         ),
     )
