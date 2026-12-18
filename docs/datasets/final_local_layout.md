@@ -111,7 +111,10 @@ These inputs stay outside Git under data/ and remain optional during the first d
             <sample-id>_reviewed_interruption.png
         electrical/
           measurement_pairs.json
-          power_loss_calibration.json
+          phase10_feature_review.json
+          crack_masks/
+            <sample-id>_cracks.png
+          power_loss_calibration.json  # legacy direct-feature input only
       local/
         phase8/
           calibration_control_points.json
@@ -176,6 +179,39 @@ Run calibration and mask measurement:
     python scripts/measure_phase8_masks.py --experiment-dir <selected-phase7-run> --calibration model_artifacts/phase8/calibration.json --cell-grid data/local/phase8/cell_grid.json --output model_artifacts/phase8/geometry.json
 
 The calibrated area/perimeter/skeleton length and cell assignment are visual geometry. No Phase 8 output is called electrically inactive area or power loss without separate evidence.
+
+### Phase 10 feature review and evidence assembly
+
+The preferred Phase 10 path assembles its training input from the calibrated Phase 8 report, the reviewed Phase 9 graph report and the electrical measurement pairs. Every measurement-pair object must carry a top-level sample_id matching the Phase 8 geometry result, Phase 9 topology result and one feature-review row. Repeated electrical pairs may reference the same visual sample, but their reference and observed readings must remain distinct and share specimen, condition, protocol and instrument-calibration provenance.
+
+phase10_feature_review.json uses schema wameed.phase10-feature-review.v1:
+
+    {
+      "schema_version": "wameed.phase10-feature-review.v1",
+      "calibration_id": "cal-<id-from-phase8>",
+      "samples": [{
+        "sample_id": "cell-001",
+        "specimen_id": "physical-cell-001",
+        "cell_id": "R01C01",
+        "review_status": "REVIEWED",
+        "reviewer_id": "reviewer-01",
+        "crack_mask_path": "crack_masks/cell-001_cracks.png",
+        "crack_mask_sha256": "<sha256-of-reviewed-crack-only-mask>",
+        "expected_finger_count": 120,
+        "interrupted_finger_count": 2,
+        "disconnected_finger_count": 1,
+        "busbar_discontinuity_count": 0
+      }]
+    }
+
+The crack mask must contain reviewed crack annotations only; it is not the generic Phase 7 defect mask. The assembler verifies its SHA-256, measures its skeleton length using the same accepted planar calibration, and normalizes that length by the physical target-cell diagonal. Phase 8's calibrated visual defect area is divided by measured cell width × height. The interrupted/disconnected counts and expected-finger denominator, plus the busbar discontinuity count, are explicit reviewer inputs. Phase 9 graph counts and unconnected busbar-pair observations are attached as audit evidence, but they are not treated as electrical continuity proof or silently substituted for reviewed counts.
+
+The assembler rejects missing sample IDs, specimen mismatches, cross-cell masks, calibration mismatches, unsupported topology electrical assertions, stale crack-mask hashes and insufficient/invalid electrical records. The preferred workflow is:
+
+    python scripts/build_phase10_power_features.py --geometry-report model_artifacts/full_runs/<run-id>/phase8_calibrated_geometry.json --topology-report model_artifacts/full_runs/<run-id>/phase9_10_evidence/phase9_topology_report.json --feature-review data/annotations/electrical/phase10_feature_review.json --measurement-pairs data/annotations/electrical/measurement_pairs.json --calibration model_artifacts/full_runs/<run-id>/phase8_calibration.json --output model_artifacts/phase10/power_loss_input.json
+    python scripts/calibrate_phase10_power_model.py model_artifacts/phase10/power_loss_input.json
+
+The one-shot runner performs this assembly automatically when phase10_feature_review.json is present. The older power_loss_calibration.json remains supported as a legacy direct-feature input; it bypasses the Phase 8/9 join and should only be used when its feature provenance has been independently verified.
 
 ### Phase 10 paired power-loss calibration input
 

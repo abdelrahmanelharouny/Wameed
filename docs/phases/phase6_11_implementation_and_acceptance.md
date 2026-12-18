@@ -51,6 +51,18 @@ Topology manifest schema is wameed.topology-annotations.v1. Each sample must be 
 
     python scripts/run_phase9_10_evidence.py --topology-manifest data/annotations/topology/manifest.json --output-dir model_artifacts/phase9
 
+## Phase 8/9 → Phase 10 — traceable feature assembly
+
+Phase 10 consumes a versioned feature manifest assembled from the accepted Phase 8 calibration and geometry report, the reviewed Phase 9 topology report, a crack-only reviewed mask and paired electrical measurements. The join key is a stable sample_id; specimen_id is checked independently against the electrical readings. Repeated electrical pairs may refer to one visual sample but cannot reuse measurement identifiers.
+
+Only calibrated visual defect area and the crack-only mask skeleton length are computed automatically. The defect area is divided by the measured target-cell area; crack length is divided by the physical cell diagonal. Finger interruption/disconnection counts and busbar discontinuity count remain reviewer-supplied, with expected finger count as their explicit denominator. The Phase 9 graph is included as audit evidence and remains NOT_MEASURED / c06_asserted=false. It is not converted to electrical continuity.
+
+The assembled input records SHA-256 hashes of the geometry report, topology report, reviewed feature manifest, electrical measurement manifest and calibration artifact. The assembler blocks sample/specimen/cell/calibration mismatches, missing source evidence, stale crack-mask hashes and insufficient specimen/protocol coverage. The existing direct Phase 10 input remains a legacy escape hatch, not the preferred integrated route.
+
+Run the builder after Phase 8 and Phase 9 evidence outputs exist:
+
+    python scripts/build_phase10_power_features.py --geometry-report <phase8_calibrated_geometry.json> --topology-report <phase9_topology_report.json> --feature-review data/annotations/electrical/phase10_feature_review.json --measurement-pairs data/annotations/electrical/measurement_pairs.json --calibration <phase8_calibration.json> --output <phase10_power_loss_input.json>
+
 ## Phase 10 — protocol-specific defect-to-power calibration
 
 The supervised target is paired relative power loss from reference and observed measurements for the same physical specimen and declared protocol. The model is a non-negative linear empirical calibration (not a PV equivalent-circuit or diode-physics model) of five visual features: defect area fraction, crack length normalized by cell diagonal, interrupted-finger fraction, disconnected-finger fraction and busbar discontinuity count. Measurement uncertainty is propagated to within-specimen weights, which are normalized so repeated measurements do not give one physical specimen more total influence than another.
