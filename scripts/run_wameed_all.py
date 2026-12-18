@@ -160,6 +160,15 @@ def main() -> int:
             [sys.executable, str(REPO / "scripts/data_audit/audit_supsi.py"), str(supsi_root)],
             run_dir, steps,
         )
+        _run_step(
+            "phase10_supsi_descriptive_poc",
+            [
+                sys.executable, str(REPO / "scripts/analyze_supsi_poc.py"),
+                "--dataset-root", str(supsi_root),
+                "--output", str(run_dir / "phase10_supsi_poc_report.json"),
+            ],
+            run_dir, steps,
+        )
 
         phase5_root = run_dir / "phase5_elpv"
         phase5 = [

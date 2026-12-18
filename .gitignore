@@ -43,3 +43,6 @@ htmlcov/
 .idea/
 .vscode/
 .DS_Store
+
+# Full per-image split assignments are local research artifacts, not repository data.
+data/manifests/elpv/split_manifest.json

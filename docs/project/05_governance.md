@@ -171,3 +171,13 @@ OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical 
 - Phase 4.3 camera calibration/reference validation and Phase 9/10 evidence analysis are conditional on independent manifests and review requirements.
 - Each step writes a log and status record under the full-run directory. The root run manifest records completed, failed and skipped steps.
 - The workflow is dataset-last: no training occurs until preflight passes, and no dataset download is performed by the application.
+
+
+---
+
+## 18. SUPSI Phase 10 descriptive proof-of-concept (2026-12-18)
+
+- The consolidated run generates a descriptive report from SUPSI's native V/I-derived protocol labels and P_alo_light values after audit.
+- It validates 84 sets, two physical specimens, complete EL/BW/HDR triplets, numeric measured-power fields and a source CSV SHA-256.
+- No predictive model is fitted and no random sample-level train/test split is created. The report is explicitly protocol-specific and non-generalizable.
+- The local ELPV per-image split manifest is ignored by Git and remains on the developer's machine.

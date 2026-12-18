@@ -21,9 +21,9 @@ This is the one source of truth for placing the selected datasets. The applicati
             data/
               ELPV_DATA_SMALL.CSV
             images/
-            EL/
-            BW/
-            HDR/
+              EL/
+              BW/
+              HDR/
       local/
         phase4.3/
           camera-a/
