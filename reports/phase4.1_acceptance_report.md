@@ -198,3 +198,19 @@ Synthetic full-module benchmark (2×3, n=20, same script): Phase 4 **P50 243 ms 
 ## 12. Final Acceptance Decision
 
 **ACCEPT WITH ONE INFRASTRUCTURE EXCEPTION.** The Phase 4.1 code hardening has the documented local regression evidence (200/0/7 as of 2026-12-05), but P41-018 is not complete until the workflow is committed and a hosted run passes. Dataset-bearing integration tests also require a run in an environment with authorized ELPV/SUPSI copies. Phase 5 work may proceed on a separate branch, but do not describe the complete acceptance package as closed until these items are evidenced.
+
+---
+
+## Amendment — 2026-12-18 (Phase 4.2 child branch)
+
+The original Phase 4.1 report above records the state of `phase4.1-hardening` on 2026-12-05, when the hosted workflow file had not been delivered. That historical status is preserved.
+
+The infrastructure exception P41-018 has since been resolved on the descendant branch `phase4.2-preflight-fixes`:
+
+- `.github/workflows/ci.yml` is committed and active.
+- GitHub Actions run #18 passed Ruff and the test matrix on Python 3.10 and 3.12.
+- Each Python job reported **208 passed / 0 failed / 7 skipped**; the seven skips require authorized ELPV/SUPSI local data copies.
+- Run evidence: https://github.com/abdelrahmanelharouny/Wameed/actions/runs/50362894287
+
+This amendment does not rewrite the original Phase 4.1 branch or imply that Phase 4.2 has been merged. See `reports/phase4.2_acceptance_report.md` for the follow-up acceptance matrix.
+
