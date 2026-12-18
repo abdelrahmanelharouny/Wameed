@@ -28,7 +28,7 @@ def test_binary_segmentation_metrics_penalizes_false_positives():
     scores = targets.copy()
     scores[0, 0:2, 0:2] = 1.0
     metrics = binary_segmentation_metrics(scores, targets, threshold=0.5)
-    assert metrics["dice"] == pytest.approx(0.5)
+    assert metrics["dice"] == pytest.approx(2.0 / 3.0)
     assert metrics["precision"] == pytest.approx(0.5)
     assert metrics["recall"] == pytest.approx(1.0)
 
@@ -86,7 +86,7 @@ def test_unet_forward_and_loss_contract():
 
 
 def test_msps_mask_dataset_tensor_contract(tmp_path):
-    torch = pytest.importorskip("torch")
+    pytest.importorskip("torch")
     image_root = tmp_path / "images"
     mask_root = tmp_path / "masks"
     image_root.mkdir()
