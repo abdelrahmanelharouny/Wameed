@@ -44,6 +44,7 @@ def test_dataset_rejects_unmatched_pairs(tmp_path):
     images.mkdir()
     masks.mkdir()
     Image.fromarray(np.zeros((20, 30), dtype=np.uint8)).save(images / "cell_a.png")
+    Image.fromarray(np.zeros((20, 30), dtype=np.uint8)).save(masks / "cell_b.png")
     with pytest.raises(MSPSDataError, match="stems must match"):
         MSPSDetectionDataset(images, masks)
 

@@ -76,7 +76,7 @@ def test_complete_phase5_artifact_package_is_ready_for_review(tmp_path):
         "preferred_model_by_validation_only": "hog_svm",
     })
     report = validate_phase5_artifacts(root, split_manifest=split)
-    assert report["status"] == "READY_FOR_DOMAIN_REVIEW"
+    assert report["status"] == "READY_FOR_DOMAIN_REVIEW", report["errors"]
     assert report["scientific_acceptance"] == "PENDING_DOMAIN_OWNER_REVIEW"
 
 
