@@ -172,13 +172,18 @@ def detect_cell_grid(rectified_gray: np.ndarray,
 
     # expected-count match — informative only, never overrides geometry
     count_match: bool | None = None
-    if expected_rows is not None and expected_cols is not None:
-        count_match = bool(n_rows == expected_rows and n_cols == expected_cols)
+    if expected_rows is not None or expected_cols is not None:
+        rows_match = expected_rows is None or n_rows == expected_rows
+        cols_match = expected_cols is None or n_cols == expected_cols
+        count_match = bool(rows_match and cols_match)
         if not count_match:
+            expected_rows_text = "*" if expected_rows is None else str(expected_rows)
+            expected_cols_text = "*" if expected_cols is None else str(expected_cols)
             reason_codes.append(REASON_COUNT_MISMATCH)
             reasons.append(
                 f"grid mismatch: found {n_rows}x{n_cols}, expected "
-                f"{expected_rows}x{expected_cols}")
+                f"{expected_rows_text}x{expected_cols_text}"
+            )
     checks["count_match"] = count_match
 
     # uniformity (recorded uncertainty signal, not a hard gate by default)
