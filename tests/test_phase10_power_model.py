@@ -79,13 +79,19 @@ def test_power_model_rejects_protocol_or_instrument_mismatch():
 
 def test_prediction_flags_out_of_training_domain_features():
     report = fit_power_loss_calibration(_manifest())
-    prediction = predict_power_loss(report["model"], {
-        "defect_area_fraction": 0.99,
-        "crack_length_mm_per_cell_diagonal": 1.0,
-        "interrupted_finger_fraction": 0.1,
-        "disconnected_finger_fraction": 0.1,
-        "busbar_discontinuity_count": 1,
-    })
+    prediction = predict_power_loss(
+        report["model"],
+        {
+            "defect_area_fraction": 0.99,
+            "crack_length_mm_per_cell_diagonal": 1.0,
+            "interrupted_finger_fraction": 0.1,
+            "disconnected_finger_fraction": 0.1,
+            "busbar_discontinuity_count": 1,
+        },
+        protocol_id="HALOGEN-TEST-V1",
+        instrument_calibration_id="POWER-METER-CAL-01",
+        condition_id="STC-25C-1000W-M2",
+    )
     assert prediction["out_of_calibration_domain"] is True
     assert "defect_area_fraction" in prediction["out_of_domain_features"]
 
@@ -95,3 +101,39 @@ def test_power_model_rejects_reference_observed_condition_mismatch():
     manifest["samples"][0]["observed_condition_id"] = "DIFFERENT-IRRADIANCE"
     with pytest.raises(PowerCalibrationError, match="same condition_id"):
         fit_power_loss_calibration(manifest)
+
+
+@pytest.mark.parametrize(
+    ("metadata", "message"),
+    [
+        (
+            {"protocol_id": "OTHER", "instrument_calibration_id": "POWER-METER-CAL-01",
+             "condition_id": "STC-25C-1000W-M2"},
+            "protocol_id does not match",
+        ),
+        (
+            {"protocol_id": "HALOGEN-TEST-V1", "instrument_calibration_id": "OTHER",
+             "condition_id": "STC-25C-1000W-M2"},
+            "instrument_calibration_id does not match",
+        ),
+        (
+            {"protocol_id": "HALOGEN-TEST-V1", "instrument_calibration_id": "POWER-METER-CAL-01",
+             "condition_id": "ALT-IRRADIANCE"},
+            "condition_id is outside",
+        ),
+    ],
+)
+def test_power_loss_prediction_requires_calibrated_measurement_context(metadata, message):
+    report = fit_power_loss_calibration(_manifest())
+    with pytest.raises(PowerCalibrationError, match=message):
+        predict_power_loss(
+            report["model"],
+            {
+                "defect_area_fraction": 0.1,
+                "crack_length_mm_per_cell_diagonal": 0.2,
+                "interrupted_finger_fraction": 0.1,
+                "disconnected_finger_fraction": 0.1,
+                "busbar_discontinuity_count": 0.1,
+            },
+            **metadata,
+        )

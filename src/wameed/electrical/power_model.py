@@ -246,6 +246,9 @@ def fit_power_loss_calibration(
         "training_feature_ranges": train_ranges,
         "protocol_id": next(iter(protocol_ids)),
         "instrument_calibration_id": next(iter(instrument_ids)),
+        "condition_ids": sorted({
+            str(row["reference_condition_id"]).strip() for row in rows
+        }),
         "training_specimen_ids": train_specimens,
         "calibration_input_sha256": hashlib.sha256(
             json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
@@ -282,10 +285,27 @@ def fit_power_loss_calibration(
     }
 
 
-def predict_power_loss(model: dict, features: dict) -> dict:
-    """Predict relative measured power loss and flag feature-domain extrapolation."""
+def predict_power_loss(
+    model: dict,
+    features: dict,
+    *,
+    protocol_id: str,
+    instrument_calibration_id: str,
+    condition_id: str,
+) -> dict:
+    """Predict only inside the fitted protocol, instrument and observed conditions."""
     if model.get("schema_version") != "wameed.power-loss-calibration-model.v1":
         raise PowerCalibrationError("unsupported power-loss model artifact")
+    if protocol_id != model.get("protocol_id"):
+        raise PowerCalibrationError("prediction protocol_id does not match calibration")
+    if instrument_calibration_id != model.get("instrument_calibration_id"):
+        raise PowerCalibrationError(
+            "prediction instrument_calibration_id does not match calibration"
+        )
+    if condition_id not in model.get("condition_ids", []):
+        raise PowerCalibrationError(
+            "prediction condition_id is outside the calibrated measurement conditions"
+        )
     coefficients = model.get("coefficients", {})
     ranges = model.get("training_feature_ranges", {})
     score = 0.0
@@ -353,6 +373,9 @@ def validate_power_loss_calibration_input(
         "measurement_ids": measurement_ids,
         "protocol_id": next(iter(protocols)),
         "instrument_calibration_id": next(iter(calibrations)),
+        "condition_ids": sorted({
+            str(row["reference_condition_id"]).strip() for row in rows
+        }),
         "input_manifest_sha256": hashlib.sha256(
             json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest(),
