@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 try:
-    import torch
     from torch import nn
 except ImportError as exc:  # pragma: no cover - exercised in minimal installs
     raise ImportError(
