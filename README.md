@@ -1,14 +1,12 @@
 # Wameed — وميض
 
-[![CI](https://github.com/abdelrahmanelharouny/Wameed/actions/workflows/ci.yml/badge.svg)](https://github.com/abdelrahmanelharouny/Wameed/actions/workflows/ci.yml)
-
 **Automated Real-Time Electroluminescence Solar Cell Diagnostics & Physics-Informed Power-Loss Estimation**
 
 > *See the invisible. Understand the electrical impact.*
 
 Wameed turns Electroluminescence (EL) images of photovoltaic cells/modules into traceable engineering diagnostics: image quality control → defect classification/detection/segmentation → geometric defect metrics → electrical connectivity analysis → **conditionally** calibrated power-loss estimation — with a hard rule that un-calibrated estimates are never presented as measured watts.
 
-**Current status: Phase 0–3 (Planning & Foundation) + Phase 4 (Image Quality & Classical CV) + Phase 4.1 (CV Pipeline Hardening & Verification) implemented and tested — 200 automated tests green (7 dataset-gated integration skips are explicit).** Model training starts at Phase 5 per the roadmap — deliberately not before the data foundation is verified.
+**Current status: Phase 0–3 + Phase 4 + Phase 4.1 are implemented on the hardening branch.** The latest recorded local verification (2026-12-05) was 200 passed / 0 failed / 7 explicit dataset-gated skips; this is historical evidence, not a fresh run. Hosted GitHub Actions CI is **not active** because the workflow file is not yet present in the repository. Model training starts at Phase 5 after the preflight blockers are closed.
 
 ## Repository map
 
@@ -47,8 +45,8 @@ scripts/
   experiments/      exp_denoise_preservation (Phase 4 gate evidence)
                     exp_structure_robustness (Phase 4.1 controlled detector envelope)
   benchmarks/       bench_imaging (P50/P95 latency + memory; no real-time claims)
-tests/              200 pytest tests (all passing; real-data integration tests auto-skip without data)
-.github/workflows/  CI: ruff (error-focused) + pytest 3.10/3.12, data-free suite, explicit skip reporting
+tests/              automated pytest suite (including dataset-gated integration tests)
+CI                  hosted GitHub Actions workflow pending; see Phase 4.1 execution report
 reports/            phase0-3 execution, foundation closeout, ELPV/SUPSI audit summaries,
                     phase4 acceptance, benchmarks, denoise-preservation experiment,
                     phase4.1 acceptance + execution reports
@@ -59,7 +57,7 @@ data/               datasets live OUTSIDE git (license + size); see data/README.
 
 ```bash
 pip install -e ".[imaging,dev]"   # Pillow + PyYAML + numpy/cv2/skimage + pytest
-python -m pytest                  # 200 tests (data-dependent ones auto-skip without authorized copies)
+python -m pytest                  # dataset-dependent tests auto-skip without authorized local copies
 # reproduce the ELPV audit + splits (requires the official dataset, see docs/datasets/download_access.md):
 pip install elpv-dataset
 python scripts/data_audit/audit_elpv.py
