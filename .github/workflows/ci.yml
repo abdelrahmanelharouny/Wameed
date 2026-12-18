@@ -11,6 +11,7 @@ on:
       - phase4.1-hardening
       - phase4.2-preflight-fixes
       - phase5-classification-baseline
+      - phase4.3-real-data-validation
   pull_request:
   workflow_dispatch:
 
@@ -112,3 +113,21 @@ jobs:
           name: phase5-ml-results
           path: phase5-ml-results.xml
           if-no-files-found: error
+
+
+  phase43-tools-smoke:
+    name: Phase 4.3 reference tooling smoke (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install imaging test dependencies
+        run: pip install -e ".[imaging,dev]"
+      - name: Run Phase 4.3 calibration and reference-validation tests
+        run: pytest -q tests/test_phase43_calibration.py tests/test_phase43_reference_validation.py
+      - name: Run synthetic performance smoke
+        run: python scripts/benchmarks/bench_phase43_imaging.py --repeats 1 --sizes 128 --output /tmp/phase43-smoke.json
