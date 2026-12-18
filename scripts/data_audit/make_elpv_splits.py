@@ -125,6 +125,7 @@ def main() -> int:
         "split_sizes": manifest["split_sizes"],
         "split_sample_ids": manifest["split_sample_ids"],
         "group_assignment": manifest["group_assignment"],
+        "sample_to_group": manifest["sample_to_group"],
         "validation_errors": errors,
     }
     (out_dir / "split_manifest.json").write_text(json.dumps(split_manifest, indent=2), encoding="utf-8")
