@@ -14,7 +14,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from ..geometry.calibration import CellGrid, calibrated_geometry_metrics, load_calibration
+from ..geometry.calibration import (
+    CellGrid,
+    calibrated_geometry_metrics,
+    load_calibration,
+    map_xy_to_cell,
+)
 from .power import ElectricalMeasurement, compare_measured_power
 from .power_model import validate_power_loss_calibration_input
 
@@ -154,7 +159,9 @@ def _check_cell_id(cell_id: str, grid: CellGrid) -> None:
         )
 
 
-def _check_mask_scope(metrics: dict, sample_id: str, cell_id: str) -> None:
+def _check_mask_scope(
+    metrics: dict, sample_id: str, cell_id: str, grid: CellGrid
+) -> None:
     components = metrics.get("components", [])
     if not isinstance(components, list):
         raise PowerFeatureAssemblyError(f"components must be a list for sample {sample_id}")
@@ -168,6 +175,23 @@ def _check_mask_scope(metrics: dict, sample_id: str, cell_id: str) -> None:
             raise PowerFeatureAssemblyError(
                 f"sample {sample_id} contains a component in {assignment.get('cell_id')}, "
                 f"not the reviewed target cell {cell_id}"
+            )
+        corners = np.asarray(component.get("bbox_corners_xy_mm", []), dtype=np.float64)
+        if corners.shape != (4, 2) or not np.isfinite(corners).all():
+            raise PowerFeatureAssemblyError(
+                f"sample {sample_id} component is missing finite calibrated bounding-box corners"
+            )
+        corner_assignments = [
+            map_xy_to_cell(float(point[0]), float(point[1]), grid)
+            for point in corners
+        ]
+        if any(
+            item.get("location_type") != "cell" or item.get("cell_id") != cell_id
+            for item in corner_assignments
+        ):
+            raise PowerFeatureAssemblyError(
+                f"sample {sample_id} component bounding box crosses the reviewed cell boundary "
+                f"for {cell_id}"
             )
 
 
@@ -316,7 +340,7 @@ def assemble_phase10_power_loss_input(
             raise PowerFeatureAssemblyError(
                 f"defect area for {sample_id} exceeds its reviewed physical target-cell area"
             )
-        _check_mask_scope(metrics, sample_id, cell_id)
+        _check_mask_scope(metrics, sample_id, cell_id, grid)
 
         crack_mask_file = _verified_file(
             review_path.parent,
@@ -334,7 +358,7 @@ def assemble_phase10_power_loss_input(
             raise PowerFeatureAssemblyError(
                 f"cannot measure reviewed crack-only mask for {sample_id}: {exc}"
             ) from exc
-        _check_mask_scope(crack_metrics, sample_id, cell_id)
+        _check_mask_scope(crack_metrics, sample_id, cell_id, grid)
         crack_length = _number(
             crack_metrics["skeleton_length_mm_planar"], f"{sample_id}.crack_length_mm"
         )

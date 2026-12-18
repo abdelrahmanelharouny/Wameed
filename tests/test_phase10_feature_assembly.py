@@ -103,7 +103,10 @@ def _fixtures(tmp_path, specimen_count=20):
                     "cell_assignment": {
                         "location_type": "cell",
                         "cell_id": "R01C01",
-                    }
+                    },
+                    "bbox_corners_xy_mm": [
+                        [1.0, 1.0], [2.0, 1.0], [2.0, 2.0], [1.0, 2.0]
+                    ],
                 }],
             },
         })
@@ -295,4 +298,17 @@ def test_phase10_assembly_rejects_unreviewed_phase8_geometry(tmp_path):
     _write_json(paths["review"], review)
 
     with pytest.raises(PowerFeatureAssemblyError, match="geometry_review_status=REVIEWED"):
+        _assemble(paths)
+
+
+
+def test_phase10_assembly_rejects_component_crossing_reviewed_cell_boundary(tmp_path):
+    paths = _fixtures(tmp_path)
+    geometry = json.loads(paths["geometry"].read_text(encoding="utf-8"))
+    geometry["results"][0]["metrics"]["components"][0]["bbox_corners_xy_mm"][2] = [
+        12.5, 2.0
+    ]
+    _write_json(paths["geometry"], geometry)
+
+    with pytest.raises(PowerFeatureAssemblyError, match="crosses the reviewed cell boundary"):
         _assemble(paths)
