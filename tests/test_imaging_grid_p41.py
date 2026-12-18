@@ -113,3 +113,13 @@ def test_extract_cells_marks_partial_cells(rectified_module):
     assert all(c["coordinate_mapping"]["status"] ==
                ("transform_unavailable" if c["bbox_original_polygon_xy"] is None else "full_chain")
                for c in cells)
+
+
+
+def test_single_expected_axis_is_enforced(rectified_module):
+    grid = detect_cell_grid(
+        rectified_module, expected_rows=99, expected_cols=None, min_cell_size_px=60
+    )
+    assert grid["verification"]["count_match"] is False
+    assert grid["found"] is False
+    assert "COUNT_MISMATCH" in grid["reason_codes"]
