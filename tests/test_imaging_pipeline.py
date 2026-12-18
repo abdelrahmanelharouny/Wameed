@@ -61,7 +61,9 @@ def test_full_module_pipeline_stages_and_cells():
     warped, _ = apply_perspective(mod, strength=0.08, seed=3)
     rep = ImagingPipeline("configs/imaging/mock_module.yaml").run(validate_arr(warped))
     names = [s.name for s in rep.stages]
-    assert names == ["validate", "quality", "rectify", "grid", "structures", "cell_features"]
+    assert names == [
+        "validate", "quality", "enhance", "rectify", "grid", "structures", "cell_features"
+    ]
     assert rep.stage("grid").outputs["verification"]["count_match"] is True
     assert len(rep.cells) == 6
     structs = rep.structures
