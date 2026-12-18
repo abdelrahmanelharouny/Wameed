@@ -100,7 +100,8 @@ class PipelineFailure(Exception):
     """A classified pipeline failure carrying its machine-readable contract."""
 
     def __init__(self, code: str, message: str, stage: str = "",
-                 details: dict | None = None):
+                 details: dict | None = None,
+                 invalidates: list[str] | None = None):
         if code not in REGISTRY:
             raise ValueError(f"unknown failure code '{code}' (see errors.REGISTRY)")
         super().__init__(message)
@@ -111,7 +112,7 @@ class PipelineFailure(Exception):
         entry = REGISTRY[code]
         self.severity = entry["severity"]
         self.policy = entry["policy"]
-        self.invalidates = list(entry["invalidates"])
+        self.invalidates = list(entry["invalidates"] if invalidates is None else invalidates)
         self.note = entry["note"]
 
     def to_dict(self) -> dict:
