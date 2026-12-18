@@ -154,3 +154,12 @@ The Phase 8 geometry module measures area, image-area fraction, perimeter, skele
     python scripts/analyze_mask_geometry.py path/to/defect_mask.png
 
 See docs/models/phase8_geometry_metrics.md.
+
+
+## Phase 9 — Metallization topology observations
+
+The topology module consumes observed finger (A03) and busbar (A02) masks, with an optional independently reviewed interruption annotation. It reports pixel-connected components and busbar-touch candidates. It always marks the electrical state NOT_MEASURED and requires review; visual connectivity never asserts C06.
+
+## Phase 10 — Measured electrical power comparison
+
+Measured operating-point output power is computed as V × I with propagated uncertainty. Comparisons require identical specimen, condition, protocol and instrument-calibration IDs. Pmax is only used when maximum power was explicitly measured. Visual-to-power inference remains disabled until an independently validated and domain-approved calibration profile exists.

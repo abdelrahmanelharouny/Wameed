@@ -127,3 +127,12 @@ OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical 
 - **Physical units:** mm/mm² are emitted only with both axis scales and a calibration ID/source; anisotropic scale and area uncertainty are supported.
 - **Semantic boundary:** visual defect geometry is not automatically inactive electrical area, electrical disconnection, or power loss.
 - **Remaining gate:** validate measurements against manual reference masks and a calibrated imaging plane before making engineering-accuracy claims.
+
+
+---
+
+## 14. Phases 9–10 software baselines (2026-12-18)
+
+- **Phase 9:** observed busbar/finger masks feed pixel-topology analysis; only independently reviewed interruption annotations may be excluded. Outputs are candidates, always REVIEW_REQUIRED / NOT_MEASURED; C06 is not asserted from pixels.
+- **Phase 10:** paired V/I measurement records produce protocol-specific output-power comparisons with uncertainty. Comparison is rejected unless specimen, condition, protocol and instrument calibration match.
+- **Power-model gate:** a visual-to-power predictor is disabled until independent specimens, paired image/electrical evidence, declared validity domain, calibration validation and domain review exist. SUPSI's two physical cells are not a generalization benchmark.

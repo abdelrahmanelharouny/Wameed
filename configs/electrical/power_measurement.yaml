@@ -1,0 +1,25 @@
+version: 1
+measurement:
+  power_equation: P_output_W_equals_V_measured_times_I_measured
+  pmax_claim_requires: explicit_maximum_power_point_protocol
+  required_provenance:
+    - specimen_id
+    - condition_id
+    - protocol_id
+    - instrument_calibration_id
+    - timestamp_utc
+  required_uncertainties:
+    - voltage_uncertainty_v
+    - current_uncertainty_a
+comparison:
+  require_same:
+    - specimen_id
+    - condition_id
+    - protocol_id
+    - instrument_calibration_id
+  uncertainty_method: independent_first_order_propagation
+visual_model:
+  enabled: false
+  default_status: NOT_ESTIMABLE
+  out_of_domain_status: OUT_OF_DOMAIN
+  approval_required: true

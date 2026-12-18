@@ -1,0 +1,12 @@
+version: 1
+input_contract:
+  fingers: observed_A03_finger_mask
+  busbars: observed_A02_busbar_mask
+  reviewed_interruption_mask: optional_independent_reviewed_annotation
+  generic_defect_region_mask_allowed_as_interruption: false
+analysis:
+  pixel_connectivity: 8
+outputs:
+  review_status: REVIEW_REQUIRED
+  electrical_state: NOT_MEASURED
+  assert_C06_from_pixels: false
