@@ -1,0 +1,33 @@
+schema_version: wameed.edge-profile.v1
+profile_id: target-device-pending
+description: >
+  Baseline budgets are intentionally unset until the target edge computer,
+  camera resolution, throughput requirement and thermal envelope are measured.
+device:
+  vendor: pending
+  model: pending
+  operating_system: pending
+  cpu: pending
+  accelerator: pending
+  memory_bytes: null
+  thermal_envelope_c: null
+runtime:
+  preferred_backend: onnxruntime
+  allowed_precisions: [fp32, fp16, int8]
+  execution_providers: []
+  warmup_runs: 20
+  measured_runs: 200
+budgets:
+  p50_latency_ms: null
+  p95_latency_ms: null
+  p99_latency_ms: null
+  peak_memory_bytes: null
+  minimum_throughput_fps: null
+acceptance:
+  max_mean_absolute_error: 0.001
+  require_argmax_agreement: true
+  segmentation_dice_drop_max: null
+  detection_ap_drop_max: null
+  classification_macro_f1_drop_max: null
+  target_device_run_required: true
+  thermal_soak_minutes: 30

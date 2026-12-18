@@ -9,9 +9,11 @@ import pytest
 
 from wameed.runtime.run_journal import (
     RunJournal,
+    RunManifestError,
     RunStepError,
     artifact_inventory,
     execute_step,
+    validate_run_manifest,
 )
 
 
@@ -141,3 +143,70 @@ def test_run_journal_refuses_non_skipped_status_for_skip_entry(tmp_path):
     _, _, journal = _journal(tmp_path)
     with pytest.raises(ValueError, match="must start with SKIPPED"):
         journal.skip_step("bad", status="COMPLETE", reason="invalid call")
+
+
+def test_run_journal_rejects_duplicate_steps_and_traversal_paths(tmp_path):
+    _, _, journal = _journal(tmp_path)
+    journal.skip_step("same", status="SKIPPED_NOT_CONFIGURED", reason="optional")
+    with pytest.raises(ValueError, match="duplicate step name"):
+        journal.record_completed("same")
+    with pytest.raises(RunManifestError, match="safe path"):
+        journal.start_step("unsafe", ["true"], "../outside.log")
+
+
+def test_run_journal_requires_exactly_one_running_step(tmp_path):
+    _, manifest, _ = _journal(tmp_path)
+    manifest["steps"].append({"step": "dangling", "status": "RUNNING"})
+    with pytest.raises(RunManifestError, match="requires current_step"):
+        validate_run_manifest(manifest)
+
+
+def test_run_journal_cannot_finalize_with_active_step(tmp_path):
+    _, _, journal = _journal(tmp_path)
+    journal.start_step("active", ["true"], "logs/active.log")
+    with pytest.raises(ValueError, match="while a step is RUNNING"):
+        journal.finalize("COMPLETE")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX process group assertion")
+def test_timeout_kills_descendant_processes(tmp_path):
+    run_dir, _, journal = _journal(tmp_path)
+    sentinel = tmp_path / "child-survived.txt"
+    child_code = (
+        "import pathlib,time; time.sleep(1.0); "
+        f"pathlib.Path({str(sentinel)!r}).write_text('survived')"
+    )
+    parent_code = (
+        "import subprocess,sys,time; "
+        f"subprocess.Popen([sys.executable, '-c', {child_code!r}]); "
+        "time.sleep(10)"
+    )
+    with pytest.raises(RunStepError, match="timed out"):
+        execute_step(
+            "tree_timeout",
+            [sys.executable, "-c", parent_code],
+            run_dir,
+            journal,
+            timeout_seconds=0.1,
+            cwd=tmp_path,
+            env=os.environ.copy(),
+        )
+    import time
+
+    time.sleep(1.2)
+    assert not sentinel.exists()
+
+
+def test_manifest_rejects_terminal_active_step_and_artifact_escape():
+    with pytest.raises(RunManifestError, match="terminal run status"):
+        validate_run_manifest({
+            "status": "COMPLETE",
+            "current_step": "train",
+            "steps": [{"step": "train", "status": "RUNNING"}],
+        })
+    with pytest.raises(RunManifestError, match="safe path"):
+        validate_run_manifest({
+            "status": "COMPLETE",
+            "steps": [],
+            "artifacts": [{"path": "../outside.bin"}],
+        })
