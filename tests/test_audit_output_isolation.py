@@ -1,11 +1,27 @@
 from __future__ import annotations
 
+import importlib.util
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
-import scripts.data_audit.audit_elpv as audit_elpv
-import scripts.data_audit.audit_supsi as audit_supsi
-import scripts.data_audit.make_elpv_splits as make_elpv_splits
+
+def _load_script(module_name: str, relative_path: str):
+    script_path = Path(__file__).resolve().parents[1] / relative_path
+    spec = importlib.util.spec_from_file_location(module_name, script_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"cannot load script module from {script_path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+audit_elpv = _load_script("wameed_test_audit_elpv", "scripts/data_audit/audit_elpv.py")
+audit_supsi = _load_script("wameed_test_audit_supsi", "scripts/data_audit/audit_supsi.py")
+make_elpv_splits = _load_script(
+    "wameed_test_make_elpv_splits", "scripts/data_audit/make_elpv_splits.py"
+)
 
 
 def test_elpv_audit_writes_to_requested_run_scoped_directories(tmp_path, monkeypatch):
