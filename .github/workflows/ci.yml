@@ -1,7 +1,5 @@
-# Wameed CI — Phase 4.2 pre-Phase-5 preflight
-#
-# Licensed datasets are never committed. Dataset-backed tests must report
-# their explicit skips when authorized local copies are unavailable.
+# Wameed CI — core regression matrix + isolated Phase 5 ML smoke suite.
+# Licensed datasets and derived model artifacts are never uploaded by CI.
 
 name: CI
 
@@ -12,14 +10,13 @@ on:
       - phase4
       - phase4.1-hardening
       - phase4.2-preflight-fixes
+      - phase5-classification-baseline
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Keep only the latest push for this branch running while changes are being
-# iterated; the final accepted commit still receives the full matrix.
 concurrency:
   group: wameed-ci-${{ github.ref }}
   cancel-in-progress: true
@@ -90,4 +87,28 @@ jobs:
         with:
           name: pytest-results-py${{ matrix.python-version }}
           path: pytest-results.xml
+          if-no-files-found: error
+
+  ml-smoke:
+    name: Phase 5 ML smoke (Python 3.12, CPU)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install CPU PyTorch
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install Wameed ML extras
+        run: pip install -e ".[imaging,dev,ml]"
+      - name: Run Phase 5 synthetic ML and ELPV adapter tests
+        run: pytest -rs tests/test_loaders_elpv.py tests/test_phase5_labels.py tests/test_phase5_metrics.py tests/test_phase5_models.py --junitxml=phase5-ml-results.xml
+      - name: Upload Phase 5 ML results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase5-ml-results
+          path: phase5-ml-results.xml
           if-no-files-found: error

@@ -8,7 +8,7 @@
 
 Wameed turns Electroluminescence (EL) images of photovoltaic cells/modules into traceable engineering diagnostics: image quality control → defect classification/detection/segmentation → geometric defect metrics → electrical connectivity analysis → **conditionally** calibrated power-loss estimation — with a hard rule that un-calibrated estimates are never presented as measured watts.
 
-**Current status: Phase 0–3, Phase 4, and Phase 4.1 are implemented on `phase4.1-hardening`; Phase 4.2 preflight fixes are implemented on `phase4.2-preflight-fixes`.** GitHub Actions run [#18](https://github.com/abdelrahmanelharouny/Wameed/actions/runs/50362894287) passed on 2026-12-18: Ruff clean, **208 passed / 0 failed / 7 skipped** on each of Python 3.10 and 3.12. The seven skips are explicit real-data integration checks awaiting authorized local ELPV/SUPSI copies. The Phase 4.2 branch is not merged into `main`. Model training starts at Phase 5 after the remaining external acceptance dependencies are addressed.
+**Current status:** Phase 0–4.2 are integrated on `phase4.1-hardening` (Phase 4.2 was merged there by PR #1). Phase 5 implementation is on the review branch `phase5-classification-baseline`; no Phase 5 PR merge has occurred. The Phase 5 code includes HOG+SVM and one grayscale ResNet-18 baseline, but the real-data scientific gate remains open until an authorized ELPV run is completed. Previous Phase 4.2 CI evidence: [run #23](https://github.com/abdelrahmanelharouny/Wameed/actions/runs/50363344264), 208 passed / 0 failed / 7 licensed-data skips on Python 3.10 and 3.12.
 
 ## Repository map
 
@@ -33,6 +33,8 @@ src/wameed/
   data/             audit (hashing/dup/corruption), loaders (ELPV + SUPSI full), registry,
                     perceptual near-duplicate detection, group splits, visualization
   annotations/      ontology + label-mapping engine
+  classification/   Phase 5: ELPV ordinal data preflight, HOG+SVM, grayscale ResNet-18,
+                    validation-only calibration, uncertainty, error analysis, Model Cards
   hardware/         CameraAdapter + MockCamera + FileImageSource (mock-first strategy)
   imaging/          Phase 4 + 4.1: Stage-0 validation + intensity/bit-depth policy (D-015),
                     quality gates (FR-004, documented interpretation limits D-019),
@@ -48,7 +50,7 @@ scripts/
                     exp_structure_robustness (Phase 4.1 controlled detector envelope)
   benchmarks/       bench_imaging (P50/P95 latency + memory; no real-time claims)
 tests/              automated pytest suite (including dataset-gated integration tests)
-CI                  GitHub Actions: Ruff + pytest on Python 3.10/3.12; Phase 4.2 run #18 passed
+CI                  GitHub Actions: core test matrix (Python 3.10/3.12) + Phase 5 CPU ML smoke job
 reports/            phase0-3 execution, foundation closeout, ELPV/SUPSI audit summaries,
                     phase4 acceptance, benchmarks, denoise-preservation experiment,
                     phase4.1 acceptance + execution reports
@@ -101,8 +103,18 @@ PY
 - Data: `docs/datasets/dataset_registry.yaml` + `docs/datasets/download_access.md`
 - Hardware: `docs/hardware/safety_assessment.md` (read before any hardware work)
 - Phase 4 + 4.1 + 4.2: `docs/imaging/pipeline_spec.md` (rev 1.1) + phase acceptance and execution reports under `reports/`
+- Phase 5: `docs/models/phase5_classification_baseline.md` + `reports/phase5_acceptance_report.md` and `reports/phase5_execution_report.md`
 - Execution evidence: `reports/phase0-3_execution_report.md` + `reports/foundation_closeout_report.md`
 
 ## License
 
 Repository code license: **TBD** (decision D-009 — team decision pending; no license file is committed to avoid implying rights). Dataset licenses are tracked per-dataset in the registry.
+
+
+## Phase 5 — ELPV classification baseline
+
+Phase 5's implementation branch contains the ELPV four-level ordinal severity baseline: HOG+balanced RBF-SVM compared with one from-scratch grayscale ResNet-18. The pipeline verifies the pinned split manifest and exact image hashes, selects/checkpoints using validation only, calibrates confidence and the `UNCERTAIN` threshold using validation only, and emits per-class/ordinal/calibration/subgroup/error/latency reports plus Model Cards.
+
+**Important:** this is severity-proxy classification, not physical defect-type recognition. ELPV has no image-level module IDs; the split is near-duplicate-group-disjoint, not cross-module. Real ELPV training and held-out evaluation have not been run in the assisted environment, so no measured accuracy is claimed and scientific acceptance remains blocked pending local licensed-data execution.
+
+Execution: `pip install -e ".[imaging,ml,dev]"` then `python scripts/train_phase5_elpv.py --models both`. See the Phase 5 model guide for data requirements and outputs.

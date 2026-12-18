@@ -1,28 +1,25 @@
 """ELPV dataset adapter (ZAE Bayern).
 
-Source: https://github.com/zae-bayern/elpv-dataset
-Official distribution channel used by Wameed: the ``elpv-dataset`` PyPI wheel,
-which bundles ``data/labels.csv`` and ``data/images/cellNNNN.png``.
-Images license: CC BY-NC-SA 4.0 (non-commercial); code Apache-2.0.
-
-Native annotation semantics (verified from official README, 2026-12-04):
-- ``probability``: cell-level defect probability in [0, 1] (observed values
-  0.0 / 0.33 / 0.67 / 1.0). This is a *severity proxy*, NOT a defect-type class.
-- ``type``: ``mono`` | ``poly`` crystalline module type.
-
-Therefore this adapter maps samples to a *cell-level severity* task and must
-never be used to claim defect-type ground truth.
+Images are distributed under CC BY-NC-SA 4.0 (non-commercial); adapter code
+is Apache-2.0. Native labels are cell-level severity proxies, not defect-type
+labels. Native scores are preserved; 0.33/0.67 and repeating thirds are
+accepted as equivalent serializations.
 """
-
 from __future__ import annotations
 
 import csv
+import math
 from collections import Counter
 from pathlib import Path
 
 from .base import DatasetAdapter, DatasetError, Sample
 
-_EXPECTED_PROBABILITY_BINS = {0.0, 0.33, 0.67, 1.0}
+_EXPECTED_LEVELS = (0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0)
+_LEVEL_TOLERANCE = 5e-3
+
+
+def _is_expected_probability(value: float) -> bool:
+    return any(abs(value - expected) <= _LEVEL_TOLERANCE for expected in _EXPECTED_LEVELS)
 
 
 class ELPVDatasetAdapter(DatasetAdapter):
@@ -36,54 +33,51 @@ class ELPVDatasetAdapter(DatasetAdapter):
 
     def load(self) -> list[Sample]:
         samples: list[Sample] = []
-        with self.labels_path.open(newline="", encoding="utf-8") as fh:
-            reader = csv.reader(fh, delimiter=" ", skipinitialspace=True)
+        with self.labels_path.open(newline="", encoding="utf-8") as stream:
+            reader = csv.reader(stream, delimiter=" ", skipinitialspace=True)
             for row_idx, row in enumerate(reader):
                 if not row or len(row) < 3:
                     raise DatasetError(f"malformed labels.csv row {row_idx}: {row!r}")
-                rel_path, prob_raw, cell_type = row[0], row[1], row[2]
+                rel_path, probability_raw, module_type = row[0], row[1], row[2]
                 image_file = self.root / rel_path
                 if not image_file.exists():
                     raise DatasetError(f"missing image for row {row_idx}: {rel_path}")
                 try:
-                    probability = float(prob_raw)
+                    probability = float(probability_raw)
                 except ValueError as exc:
                     raise DatasetError(
-                        f"non-numeric probability at row {row_idx}: {prob_raw!r}"
+                        f"non-numeric probability at row {row_idx}: {probability_raw!r}"
                     ) from exc
-                if cell_type not in ("mono", "poly"):
+                if not math.isfinite(probability) or not 0.0 <= probability <= 1.0:
                     raise DatasetError(
-                        f"unexpected module type at row {row_idx}: {cell_type!r}"
+                        f"probability must be finite and within [0, 1] at row {row_idx}: {probability_raw!r}"
                     )
-                samples.append(
-                    Sample(
-                        sample_id=f"elpv_{Path(rel_path).stem}",
-                        source=self.dataset_id,
-                        image_path=str(image_file),
-                        native_labels={
-                            "defect_probability": probability,
-                            "module_type": cell_type,
-                        },
-                        metadata={"native_relative_path": rel_path},
-                    )
-                )
+                if module_type not in ("mono", "poly"):
+                    raise DatasetError(f"unexpected module type at row {row_idx}: {module_type!r}")
+                samples.append(Sample(
+                    sample_id=f"elpv_{Path(rel_path).stem}",
+                    source=self.dataset_id,
+                    image_path=str(image_file),
+                    native_labels={"defect_probability": probability, "module_type": module_type},
+                    metadata={"native_relative_path": rel_path},
+                ))
         return samples
 
     def build_manifest(self) -> dict:
         samples = self.load()
-        prob_counter = Counter(s.native_labels["defect_probability"] for s in samples)
-        type_counter = Counter(s.native_labels["module_type"] for s in samples)
-        unexpected = sorted(set(prob_counter) - _EXPECTED_PROBABILITY_BINS)
+        probabilities = Counter(sample.native_labels["defect_probability"] for sample in samples)
+        module_types = Counter(sample.native_labels["module_type"] for sample in samples)
+        unexpected = sorted(value for value in probabilities if not _is_expected_probability(value))
         return {
             "dataset_id": self.dataset_id,
             "root": str(self.root),
             "labels_csv_sha256": _sha256(self.labels_path),
             "n_samples": len(samples),
-            "defect_probability_distribution": {str(k): v for k, v in sorted(prob_counter.items())},
-            "module_type_distribution": dict(type_counter),
+            "defect_probability_distribution": {str(key): value for key, value in sorted(probabilities.items())},
+            "module_type_distribution": dict(module_types),
             "unexpected_probability_values": unexpected,
             "native_label_semantics": {
-                "defect_probability": "cell-level defect severity proxy (0/0.33/0.67/1.0)",
+                "defect_probability": "cell-level severity proxy ordered as 0, 1/3, 2/3, 1; native values preserved",
                 "module_type": "mono|poly",
             },
             "canonical_task_note": (
@@ -95,9 +89,8 @@ class ELPVDatasetAdapter(DatasetAdapter):
 
 def _sha256(path: Path) -> str:
     import hashlib
-
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()

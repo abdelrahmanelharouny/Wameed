@@ -1,0 +1,66 @@
+version: 1
+experiment: phase5-elpv-severity-baseline
+purpose: cell-level ordinal severity proxy classification; not physical defect typing
+seed: 42
+split:
+  manifest: data/manifests/elpv/split_manifest.json
+  summary: data/manifests/elpv/split_summary.json
+  ratios: {train: 0.70, val: 0.15, test: 0.15}
+  required_group_disjoint: true
+  module_level_split_claim: false
+labels:
+  native_field: defect_probability
+  ordered_levels: [0.0, 0.3333333333333333, 0.6666666666666666, 1.0]
+  accepted_native_aliases: [0.0, 0.33, 0.3333333333333333, 0.67, 0.6666666666666666, 1.0]
+  absolute_tolerance: 0.005
+  semantics: ELPV cell-level severity/probability proxy; not defect-type labels
+input:
+  channels: 1
+  image_size: 128
+  interpolation: PIL-LANCZOS
+  normalization: uint8-to-float32-divide-by-255
+augmentation:
+  enabled: false
+  rationale: no transformation enabled without physical-validity review
+models:
+  hog_svm:
+    enabled: true
+    descriptor: HOG
+    orientations: 9
+    pixels_per_cell: [8, 8]
+    cells_per_block: [2, 2]
+    block_norm: L2-Hys
+    estimator: StandardScaler + RBF-SVC
+    kernel: rbf
+    class_weight: balanced
+    decision_function: one-vs-rest
+    calibration: validation-only-temperature-scaling
+    C: 10.0
+    gamma: scale
+  resnet18:
+    enabled: true
+    architecture: ResNet18
+    pretrained: false
+    in_channels: 1
+    num_classes: 4
+    optimizer: AdamW
+    learning_rate: 0.0001
+    weight_decay: 0.0001
+    loss: weighted-cross-entropy
+    scheduler: {name: StepLR, step_size: 10, gamma: 0.2}
+    batch_size: 32
+    epochs: 30
+    early_stopping: {monitor: validation_macro_f1, patience: 6}
+calibration:
+  method: scalar-temperature-scaling
+  fit_partition: validation-only
+  ece_bins: 15
+  uncertainty_label: UNCERTAIN
+  min_coverage_target: 0.80
+selection:
+  primary_metric: validation_macro_f1
+  tie_break: lower_validation_ordinal_severity_mae
+  test_used_for_selection: false
+outputs:
+  directory: model_artifacts/phase5/elpv
+  commit_weights_to_git: false
