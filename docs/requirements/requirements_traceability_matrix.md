@@ -70,3 +70,22 @@ Phase 4.1 acceptance criteria (P41-001..020) traced to artifacts and executable 
 
 The seven skips remain dataset-gated ELPV/SUPSI integration checks; hosted CI does not have the licensed local data copies.
 
+
+
+---
+
+# Phase 5 appendix (implementation preflight)
+
+| Requirement / criterion | Artifact(s) | Evidence |
+|---|---|---|
+| ML-011 severity semantics | `classification/data.py`, ELPV adapter, dataset card | exact ordered target mapping; repeating-third aliases; invalid values rejected |
+| ML-012 fair baseline comparison | `classification/training.py`, `classification/models.py`, config YAML | HOG+balanced RBF-SVM vs one from-scratch grayscale ResNet-18; validation-only selection |
+| ML-013 leakage and split identity | `classification/data.py`, Phase 4.2 split validator | pinned manifest SHA, label SHA, complete coverage, group validator and per-image SHA-256 |
+| ML-014 calibration and reject option | `classification/metrics.py` | temperature and confidence threshold selected using validation only |
+| ML-015 evaluation + error analysis | `classification/metrics.py`, `training.py` | class/ordinal/calibration/mono-poly/selective/error/latency outputs |
+| ML-016 reproducibility and Model Cards | `training.py`, per-model `MODEL_CARD.md`, `experiment_record.json` | config/data/split/checkpoint hashes, environment, commit, seed, timing |
+| ML-017 license and artifact boundary | `.gitignore`, Phase 5 docs | no raw data or weights in Git; ELPV non-commercial restriction recorded |
+| P5-016 implementation smoke | `tests/test_phase5_*.py`, loader tests | 30 synthetic tests passed locally; no ELPV metrics implied |
+| P5-017/018 scientific acceptance | `reports/phase5_acceptance_report.md` | BLOCKED until authorized ELPV data and exact pinned local split are used for real training and held-out review |
+
+Full protocol: `docs/models/phase5_classification_baseline.md`. Evidence and limitations: `reports/phase5_execution_report.md` and `reports/phase5_acceptance_report.md`.
