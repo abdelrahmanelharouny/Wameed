@@ -175,3 +175,19 @@ def test_invalid_input_array_is_classified_e001():
     rep = ImagingPipeline(cfg).run(v)
     assert rep.status == STATUS_FAILED
     assert rep.error_summary[0]["code"] == "E001_INVALID_INPUT"
+
+
+
+def test_all_cell_feature_failures_invalidate_cell_features_not_cell_features_alias(monkeypatch):
+    def always_fail(params, image_shape):
+        raise pipeline_module.FeatureConfigError("synthetic per-cell failure")
+
+    monkeypatch.setattr(pipeline_module, "validate_feature_compatibility", always_fail)
+    module = synthetic_module(rows=2, cols=3, seed=91)
+    cfg = load_pipeline_config("configs/imaging/mock_module.yaml")
+    rep = ImagingPipeline(cfg).run(validate_arr(module, "all-cell-features-fail"))
+
+    assert rep.status == STATUS_PARTIAL
+    assert rep.stage("cell_features").error_code == E401_FEATURES
+    assert "cell_features" in rep.partial_results["invalidated_outputs"]
+    assert "features" not in rep.partial_results["invalidated_outputs"]
