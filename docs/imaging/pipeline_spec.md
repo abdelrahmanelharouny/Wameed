@@ -21,7 +21,7 @@
 ## 2. Pipeline modes (master §12.3 last rule, executable)
 
 - `cell_level` (ELPV/SUPSI): `validate → quality → enhance → features`. **Rectification stages are refused at construction time** — pre-corrected dataset cells are never re-rectified.
-- `full_module` (synthetic/mock/real modules): `validate → quality → rectify → grid → structures → cell_features`.
+- `full_module` (synthetic/mock/real modules): `validate → quality → enhance → rectify → grid → structures → cell_features`. Enhancement is an explicit stage; configured ops cannot be silently skipped.
 
 Configs: `configs/imaging/{elpv,supsi,mock_module,quality_thresholds}.yaml`.
 
