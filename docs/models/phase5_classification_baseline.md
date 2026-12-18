@@ -23,7 +23,7 @@ The model does **not** predict physical defect types. ELPV has no class labels f
 
 ### HOG + SVM
 
-Fixed HOG descriptor (9 orientations, 8×8 pixels per cell, 2×2 cells per block, L2-Hys normalization), `StandardScaler`, and an RBF `SVC`. `class_weight="balanced"` addresses unequal level counts. SVC probability estimates are temperature-scaled using validation only.
+Fixed HOG descriptor (9 orientations, 8×8 pixels per cell, 2×2 cells per block, L2-Hys normalization), `StandardScaler`, and an RBF `SVC` using one-vs-rest decision scores (without the deprecated `probability=True` path). `class_weight="balanced"` addresses unequal level counts. Scalar temperature scaling is fitted to validation decision scores only.
 
 ### One CNN: grayscale ResNet-18
 
