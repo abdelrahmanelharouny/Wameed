@@ -505,7 +505,8 @@ class ImagingPipeline:
                     err.E401_FEATURES,
                     "per-cell feature extraction failed for every extracted cell",
                     stage="cell_features",
-                    details={"failed_cells": failed_cells})
+                    details={"failed_cells": failed_cells},
+                    invalidates=["cell_features"])
             if failed_cells:
                 note = (
                     f"cell_features skipped {len(failed_cells)} of {len(report.cells)} "
