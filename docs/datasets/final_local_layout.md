@@ -87,7 +87,7 @@ This command does not download, move, rewrite, or commit datasets. It checks req
     python scripts/run_wameed_all.py --preflight-only
     python scripts/run_wameed_all.py --device auto
 
-The runner executes the configured software workflows in dependency order and records each command, log, skipped evidence gate, and failure under model_artifacts/full_runs/<run-id>/. It does not download or modify source datasets.
+The runner executes the configured software workflows in dependency order. It atomically journals each step before and after execution, streams stdout/stderr to per-step logs, enforces a configurable timeout, and records command, timing, return code, skipped evidence gate and failure under model_artifacts/full_runs/<run-id>/. ELPV/SUPSI audit reports and ELPV split manifests are run-scoped; Phase 5 consumes the manifests from that same run. It does not download or modify source datasets. The runner does not automatically resume a failed run; it preserves the partial journal and requires a fresh run directory unless a phase-specific recovery procedure independently validates existing checkpoints and inputs.
 
 
 ## Additional local evidence for Phases 6, 8, 9 and 10

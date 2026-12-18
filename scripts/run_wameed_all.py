@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import platform
 import subprocess
 import sys
 from datetime import datetime, timezone
+from importlib import metadata
 from pathlib import Path
 
 import numpy as np
@@ -19,42 +22,130 @@ sys.path.insert(0, str(SRC))
 from wameed.common import write_json  # noqa: E402
 from wameed.data.readiness import check_dataset_readiness  # noqa: E402
 from wameed.geometry.metrics import geometry_metrics  # noqa: E402
+from wameed.runtime.run_journal import RunJournal, RunStepError, execute_step  # noqa: E402
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
 
 
-class RunStepError(RuntimeError):
-    """Raised when a required run step fails."""
+def _positive_float(value: str) -> float:
+    try:
+        result = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive number") from exc
+    if not result > 0 or not np.isfinite(result):
+        raise argparse.ArgumentTypeError("must be a finite positive number")
+    return result
 
 
-def _run_step(name: str, command: list[str], run_dir: Path, records: list[dict]) -> None:
-    log_dir = run_dir / "logs"
-    log_dir.mkdir(parents=True, exist_ok=True)
+def _run_provenance(args, data_root: Path, annotation_root: Path) -> dict:
+    """Capture code/runtime identity and compact source-manifest hashes.
+
+    Raw image/mask corpora are deliberately not re-hashed here; preflight records
+    their adapter-level count, pairing and integrity checks.
+    """
+    git = {"commit": None, "working_tree_clean": None}
+    try:
+        commit = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=REPO,
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        status = subprocess.run(
+            ["git", "status", "--porcelain"], cwd=REPO,
+            capture_output=True, text=True, check=True,
+        ).stdout
+        git = {"commit": commit, "working_tree_clean": not bool(status.strip())}
+    except (OSError, subprocess.CalledProcessError):
+        git["status"] = "UNAVAILABLE"
+
+    package_versions = {}
+    for distribution in (
+        "wameed", "numpy", "torch", "torchvision", "Pillow",
+        "opencv-python", "opencv-python-headless", "scikit-image", "PyYAML",
+    ):
+        try:
+            package_versions[distribution] = metadata.version(distribution)
+        except metadata.PackageNotFoundError:
+            package_versions[distribution] = None
+
+    local_root = data_root.parent / "local"
+    electrical_root = annotation_root / "electrical"
+    candidate_inputs = [
+        ("elpv_labels", data_root / "elpv" / "labels.csv"),
+        ("supsi_measurements", data_root / "supsi" / "PV_EL_HDR_BW_Test_DB" / "data" / "ELPV_DATA_SMALL.CSV"),
+        ("imaging_config_elpv", REPO / "configs" / "imaging" / "elpv.yaml"),
+        ("model_config_elpv", REPO / "configs" / "models" / "elpv_classification.yaml"),
+        ("dataset_local_layout", REPO / "configs" / "datasets" / "local_layout.yaml"),
+        ("phase6_train_coco", annotation_root / "detection" / "train" / "instances.json"),
+        ("phase6_test_coco", annotation_root / "detection" / "test" / "instances.json"),
+        ("phase9_topology", annotation_root / "topology" / "manifest.json"),
+        ("phase10_measurement_pairs", electrical_root / "measurement_pairs.json"),
+        ("phase10_feature_review", electrical_root / "phase10_feature_review.json"),
+        ("phase10_legacy_power_input", electrical_root / "power_loss_calibration.json"),
+        ("phase8_calibration_controls", local_root / "phase8" / "calibration_control_points.json"),
+        ("phase8_cell_grid", local_root / "phase8" / "cell_grid.json"),
+        ("phase43_quality_reference", local_root / "phase4.3" / "camera-a" / "quality_reference_manifest.json"),
+        ("phase43_imaging_reference", local_root / "phase4.3" / "camera-a" / "imaging_reference_manifest.json"),
+    ]
+    inputs = []
+    for name, path in candidate_inputs:
+        item = {"name": name, "path": str(path)}
+        if path.is_file():
+            item["status"] = "PRESENT"
+            item["size_bytes"] = path.stat().st_size
+            digest = hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            item["sha256"] = digest.hexdigest()
+        else:
+            item.update({
+                "status": "MISSING_OR_NOT_CONFIGURED",
+                "size_bytes": None,
+                "sha256": None,
+            })
+        inputs.append(item)
+
+    return {
+        "invocation": {
+            key: str(value) if isinstance(value, Path) else value
+            for key, value in vars(args).items()
+        },
+        "repository": git,
+        "runtime": {
+            "python": sys.version,
+            "platform": platform.platform(),
+            "package_versions": package_versions,
+            "genicam_cti_configured": bool(os.environ.get("WAMEED_GENICAM_CTI")),
+            "genicam_serial_configured": bool(os.environ.get("WAMEED_GENICAM_SERIAL")),
+        },
+        "input_manifests": inputs,
+        "raw_dataset_content_hashing": (
+            "NOT_PERFORMED; consult preflight for dataset adapter counts, pairing and integrity checks"
+        ),
+    }
+
+
+def _run_step(
+    name: str,
+    command: list[str],
+    run_dir: Path,
+    journal: RunJournal,
+    *,
+    timeout_seconds: float,
+) -> dict:
     environment = {
         **os.environ,
         "PYTHONPATH": str(SRC) + os.pathsep + os.environ.get("PYTHONPATH", ""),
     }
-    completed = subprocess.run(
-        command, cwd=REPO, env=environment, capture_output=True, text=True, check=False
+    return execute_step(
+        name,
+        command,
+        run_dir,
+        journal,
+        timeout_seconds=timeout_seconds,
+        cwd=REPO,
+        env=environment,
     )
-    log_path = log_dir / f"{name}.log"
-    log_path.write_text(
-        "COMMAND: " + " ".join(command)
-        + "\n\nSTDOUT:\n" + completed.stdout
-        + "\nSTDERR:\n" + completed.stderr,
-        encoding="utf-8",
-    )
-    records.append({
-        "step": name,
-        "status": "COMPLETE" if completed.returncode == 0 else "FAILED",
-        "return_code": completed.returncode,
-        "command": command,
-        "log": str(log_path.relative_to(run_dir)),
-    })
-    if completed.returncode:
-        raise RunStepError(
-            f"{name} failed with exit code {completed.returncode}; see {log_path}"
-        )
 
 
 def _phase8_summary(phase7_root: Path, output_path: Path) -> dict:
@@ -125,6 +216,10 @@ def main() -> int:
     parser.add_argument("--phase5-epochs", type=int)
     parser.add_argument("--phase6-epochs", type=int, default=12)
     parser.add_argument("--phase7-epochs", type=int, default=20)
+    parser.add_argument(
+        "--step-timeout-seconds", type=_positive_float, default=43200.0,
+        help="maximum wall time for each child step (default: 12 hours)",
+    )
     parser.add_argument("--skip-phase11-runtime", action="store_true")
     parser.add_argument("--skip-phase4-reference", action="store_true")
     parser.add_argument("--skip-phase9-10-evidence", action="store_true")
@@ -149,34 +244,66 @@ def main() -> int:
     supsi_root = data_root / "supsi" / "PV_EL_HDR_BW_Test_DB"
     annotation_root = data_root.parent / "annotations"
     camera_root = data_root.parent / "local" / "phase4.3" / "camera-a"
-    steps: list[dict] = []
     manifest = {
-        "schema_version": "wameed.full-run.v1",
+        "schema_version": "wameed.full-run.v2",
         "run_id": run_id,
         "started_utc": datetime.now(timezone.utc).isoformat(),
         "status": "RUNNING",
         "data_root": str(data_root),
+        "output_directory": str(run_dir),
         "preflight": readiness,
-        "steps": steps,
+        "steps": [],
         "scientific_acceptance": "PENDING_DOMAIN_REVIEW",
+        "execution": _run_provenance(args, data_root, annotation_root),
+        "recovery_policy": {
+            "automatic_resume_supported": False,
+            "reason": (
+                "A failed training or processing step may leave partial artifacts. "
+                "Start a fresh run unless a domain-specific recovery procedure verifies "
+                "the checkpoint, inputs and step outputs."
+            ),
+            "interruption_semantics": (
+                "The journal is atomically saved before and after each step. A forced "
+                "process kill may leave the current step marked RUNNING; that is an "
+                "incomplete step, not a successful checkpoint."
+            ),
+        },
+        "step_timeout_seconds": args.step_timeout_seconds,
     }
-    write_json(run_dir / "run_manifest.json", manifest, allow_nan=False)
+    journal = RunJournal(run_dir / "run_manifest.json", manifest, run_dir)
+    steps = journal.steps
+    journal.save()
 
     try:
+        elpv_audit_dir = run_dir / "elpv_audit"
+        elpv_splits_dir = run_dir / "elpv_splits"
+        supsi_audit_dir = run_dir / "supsi_audit"
+        run_reports_dir = run_dir / "reports"
         _run_step(
             "elpv_audit",
-            [sys.executable, str(REPO / "scripts/data_audit/audit_elpv.py"), str(elpv_root)],
-            run_dir, steps,
+            [
+                sys.executable, str(REPO / "scripts/data_audit/audit_elpv.py"),
+                str(elpv_root), "--output-dir", str(elpv_audit_dir),
+                "--summary-output", str(run_reports_dir / "elpv_audit_summary.md"),
+            ],
+            run_dir, journal, timeout_seconds=args.step_timeout_seconds,
         )
         _run_step(
             "elpv_splits",
-            [sys.executable, str(REPO / "scripts/data_audit/make_elpv_splits.py"), str(elpv_root)],
-            run_dir, steps,
+            [
+                sys.executable, str(REPO / "scripts/data_audit/make_elpv_splits.py"),
+                str(elpv_root), "--output-dir", str(elpv_splits_dir),
+            ],
+            run_dir, journal, timeout_seconds=args.step_timeout_seconds,
         )
         _run_step(
             "supsi_audit",
-            [sys.executable, str(REPO / "scripts/data_audit/audit_supsi.py"), str(supsi_root)],
-            run_dir, steps,
+            [
+                sys.executable, str(REPO / "scripts/data_audit/audit_supsi.py"),
+                str(supsi_root), "--output-dir", str(supsi_audit_dir),
+                "--summary-output", str(run_reports_dir / "supsi_audit_summary.md"),
+            ],
+            run_dir, journal, timeout_seconds=args.step_timeout_seconds,
         )
         _run_step(
             "phase10_supsi_descriptive_poc",
@@ -185,29 +312,32 @@ def main() -> int:
                 "--dataset-root", str(supsi_root),
                 "--output", str(run_dir / "phase10_supsi_poc_report.json"),
             ],
-            run_dir, steps,
+            run_dir, journal, timeout_seconds=args.step_timeout_seconds,
         )
 
         phase5_root = run_dir / "phase5_elpv"
         phase5 = [
             sys.executable, str(REPO / "scripts/train_phase5_elpv.py"),
             "--elpv-root", str(elpv_root),
-            "--split-manifest", str(REPO / "data/manifests/elpv/split_manifest.json"),
-            "--split-summary", str(REPO / "data/manifests/elpv/split_summary.json"),
-            "--class-distribution", str(REPO / "data/manifests/elpv/class_distribution.json"),
+            "--split-manifest", str(elpv_splits_dir / "split_manifest.json"),
+            "--split-summary", str(elpv_splits_dir / "split_summary.json"),
+            "--class-distribution", str(elpv_audit_dir / "class_distribution.json"),
             "--output-dir", str(phase5_root), "--models", "both", "--device", args.device,
         ]
         if args.phase5_epochs is not None:
             phase5.extend(["--epochs", str(args.phase5_epochs)])
-        _run_step("phase5_classification", phase5, run_dir, steps)
+        _run_step(
+            "phase5_classification", phase5, run_dir, journal,
+            timeout_seconds=args.step_timeout_seconds,
+        )
         _run_step(
             "phase5_1_acceptance",
             [
                 sys.executable, str(REPO / "scripts/validate_phase5_acceptance.py"),
                 "--output-dir", str(phase5_root),
-                "--split-manifest", str(REPO / "data/manifests/elpv/split_manifest.json"),
+                "--split-manifest", str(elpv_splits_dir / "split_manifest.json"),
             ],
-            run_dir, steps,
+            run_dir, journal, timeout_seconds=args.step_timeout_seconds,
         )
 
         phase6_root = run_dir / "phase6_msps"
@@ -222,7 +352,7 @@ def main() -> int:
                 "--output-dir", str(phase6_root),
                 "--epochs", str(args.phase6_epochs), "--device", args.device,
             ],
-            run_dir, steps,
+            run_dir, journal, timeout_seconds=args.step_timeout_seconds,
         )
 
 
@@ -243,15 +373,15 @@ def main() -> int:
                     "--output-dir", str(run_dir / "phase6_multiclass"),
                     "--epochs", str(args.phase6_epochs), "--device", args.device,
                 ],
-                run_dir, steps,
+                run_dir, journal, timeout_seconds=args.step_timeout_seconds,
             )
         else:
-            steps.append({
-                "step": "phase6_multiclass_detection",
-                "status": "SKIPPED_NOT_CONFIGURED",
-                "expected_annotation_root": str(detection_root),
-                "reason": "human-reviewed class annotations are a separate input; MSPS binary masks do not imply defect subtype",
-            })
+            journal.skip_step(
+                "phase6_multiclass_detection",
+                status="SKIPPED_NOT_CONFIGURED",
+                expected_annotation_root=str(detection_root),
+                reason="human-reviewed class annotations are a separate input; MSPS binary masks do not imply defect subtype",
+            )
 
         phase7_root = run_dir / "phase7_msps"
         _run_step(
@@ -265,12 +395,17 @@ def main() -> int:
                 "--output-dir", str(phase7_root),
                 "--epochs", str(args.phase7_epochs), "--device", args.device,
             ],
-            run_dir, steps,
+            run_dir, journal, timeout_seconds=args.step_timeout_seconds,
         )
         phase8_report = _phase8_summary(
             phase7_root, run_dir / "phase8_geometry_summary.json"
         )
-        steps.append({"step": "phase8_geometry", "status": "COMPLETE"})
+        journal.record_completed(
+            "phase8_geometry",
+            sample_count=phase8_report["sample_count"],
+            selected_model=phase8_report["selected_model_by_validation_macro_image_dice"],
+            report="phase8_geometry_summary.json",
+        )
 
         calibration_input = data_root.parent / "local" / "phase8" / "calibration_control_points.json"
         calibration_output = run_dir / "phase8_calibration.json"
@@ -281,7 +416,7 @@ def main() -> int:
                     sys.executable, str(REPO / "scripts/calibrate_phase8.py"),
                     str(calibration_input), "--output", str(calibration_output),
                 ],
-                run_dir, steps,
+                run_dir, journal, timeout_seconds=args.step_timeout_seconds,
             )
             cell_grid = data_root.parent / "local" / "phase8" / "cell_grid.json"
             phase7_experiment = Path(phase8_report["source_phase7_experiment"]).parent
@@ -293,14 +428,17 @@ def main() -> int:
             ]
             if cell_grid.is_file():
                 measure_command.extend(["--cell-grid", str(cell_grid)])
-            _run_step("phase8_calibrated_geometry", measure_command, run_dir, steps)
+            _run_step(
+                "phase8_calibrated_geometry", measure_command, run_dir, journal,
+                timeout_seconds=args.step_timeout_seconds,
+            )
         else:
-            steps.append({
-                "step": "phase8_calibrated_geometry",
-                "status": "SKIPPED_NOT_CONFIGURED",
-                "expected_input": str(calibration_input),
-                "reason": "physical measurements require traceable fit and independent check fiducials",
-            })
+            journal.skip_step(
+                "phase8_calibrated_geometry",
+                status="SKIPPED_NOT_CONFIGURED",
+                expected_input=str(calibration_input),
+                reason="physical measurements require traceable fit and independent check fiducials",
+            )
 
         if not args.skip_phase4_reference:
             quality = camera_root / "quality_reference_manifest.json"
@@ -312,10 +450,14 @@ def main() -> int:
                         sys.executable, str(REPO / "scripts/calibrate_quality_thresholds.py"),
                         str(quality), "--output", str(run_dir / "phase4_3_camera_profile.json"),
                     ],
-                    run_dir, steps,
+                    run_dir, journal, timeout_seconds=args.step_timeout_seconds,
                 )
             else:
-                steps.append({"step": "phase4_3_quality_calibration", "status": "SKIPPED_NOT_CONFIGURED"})
+                journal.skip_step(
+                    "phase4_3_quality_calibration",
+                    status="SKIPPED_NOT_CONFIGURED",
+                    reason="quality_reference_manifest.json was not supplied",
+                )
             if imaging.is_file():
                 _run_step(
                     "phase4_3_imaging_reference",
@@ -323,10 +465,14 @@ def main() -> int:
                         sys.executable, str(REPO / "scripts/validate_imaging_reference.py"),
                         str(imaging), "--output", str(run_dir / "phase4_3_imaging_reference.json"),
                     ],
-                    run_dir, steps,
+                    run_dir, journal, timeout_seconds=args.step_timeout_seconds,
                 )
             else:
-                steps.append({"step": "phase4_3_imaging_reference", "status": "SKIPPED_NOT_CONFIGURED"})
+                journal.skip_step(
+                    "phase4_3_imaging_reference",
+                    status="SKIPPED_NOT_CONFIGURED",
+                    reason="imaging_reference_manifest.json was not supplied",
+                )
 
         if not args.skip_phase9_10_evidence:
             topology = annotation_root / "topology" / "manifest.json"
@@ -344,12 +490,17 @@ def main() -> int:
                     evidence_command.extend([flag, str(path)])
                     found = True
                 else:
-                    steps.append({
-                        "step": label, "status": "SKIPPED_NOT_CONFIGURED",
-                        "expected_manifest": str(path),
-                    })
+                    journal.skip_step(
+                        label,
+                        status="SKIPPED_NOT_CONFIGURED",
+                        expected_manifest=str(path),
+                        reason="optional independent evidence manifest was not supplied",
+                    )
             if found:
-                _run_step("phase9_10_evidence", evidence_command, run_dir, steps)
+                _run_step(
+                    "phase9_10_evidence", evidence_command, run_dir, journal,
+                    timeout_seconds=args.step_timeout_seconds,
+                )
 
 
         electrical_root = annotation_root / "electrical"
@@ -377,7 +528,7 @@ def main() -> int:
                     "--calibration", str(calibration_artifact),
                     "--output", str(assembled_power_loss_input),
                 ],
-                run_dir, steps,
+                run_dir, journal, timeout_seconds=args.step_timeout_seconds,
             )
             power_loss_input = assembled_power_loss_input
         else:
@@ -391,15 +542,15 @@ def main() -> int:
                     str(power_loss_input),
                     "--output", str(run_dir / "phase10_power_loss_calibration.json"),
                 ],
-                run_dir, steps,
+                run_dir, journal, timeout_seconds=args.step_timeout_seconds,
             )
         else:
-            steps.append({
-                "step": "phase10_power_loss_model_calibration",
-                "status": "SKIPPED_NOT_CONFIGURED",
-                "expected_input": str(power_loss_input),
-                "reason": "requires Phase 8/9-linked reviewed features and paired measurements from at least eight independent specimens under one protocol and instrument calibration",
-            })
+            journal.skip_step(
+                "phase10_power_loss_model_calibration",
+                status="SKIPPED_NOT_CONFIGURED",
+                expected_input=str(power_loss_input),
+                reason="requires Phase 8/9-linked reviewed features and paired measurements from at least eight independent specimens under one protocol and instrument calibration",
+            )
 
         if not args.skip_phase11_runtime:
             image_count = sum(
@@ -417,14 +568,16 @@ def main() -> int:
                     "--output-dir", str(run_dir / "phase11_capture_processing"),
                     "--full-policy", "block",
                 ],
-                run_dir, steps,
+                run_dir, journal, timeout_seconds=args.step_timeout_seconds,
             )
         else:
-            steps.append({"step": "phase11_file_runtime", "status": "SKIPPED_BY_USER"})
+            journal.skip_step(
+                "phase11_file_runtime",
+                status="SKIPPED_BY_USER",
+                reason="--skip-phase11-runtime was supplied",
+            )
 
-        manifest["status"] = "SOFTWARE_PIPELINE_COMPLETE_PENDING_DOMAIN_REVIEW"
-        manifest["completed_utc"] = datetime.now(timezone.utc).isoformat()
-        write_json(run_dir / "run_manifest.json", manifest, allow_nan=False)
+        journal.finalize("SOFTWARE_PIPELINE_COMPLETE_PENDING_DOMAIN_REVIEW")
         print(json.dumps({
             "status": manifest["status"],
             "run_dir": str(run_dir),
@@ -433,11 +586,21 @@ def main() -> int:
             "run_manifest": str(run_dir / "run_manifest.json"),
         }, indent=2))
         return 0
+    except KeyboardInterrupt:
+        journal.finalize(
+            "INTERRUPTED",
+            error={"type": "KeyboardInterrupt", "message": "run interrupted by user"},
+        )
+        print(
+            f"Full run interrupted. Run state: {run_dir / 'run_manifest.json'}",
+            file=sys.stderr,
+        )
+        return 130
     except Exception as exc:
-        manifest["status"] = "FAILED"
-        manifest["error"] = {"type": type(exc).__name__, "message": str(exc)}
-        manifest["completed_utc"] = datetime.now(timezone.utc).isoformat()
-        write_json(run_dir / "run_manifest.json", manifest, allow_nan=False)
+        journal.finalize(
+            "FAILED",
+            error={"type": type(exc).__name__, "message": str(exc)},
+        )
         print(f"Full run stopped: {exc}. Run state: {run_dir / 'run_manifest.json'}", file=sys.stderr)
         return 2
 

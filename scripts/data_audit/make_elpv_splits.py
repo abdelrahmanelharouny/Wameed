@@ -31,6 +31,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src"))
 
+from wameed.common import write_json  # noqa: E402
 from wameed.data.duplicates import find_near_duplicate_clusters  # noqa: E402
 from wameed.data.loaders import ELPVDatasetAdapter  # noqa: E402
 from wameed.data.splits import group_split, validate_split_manifest  # noqa: E402
@@ -52,8 +53,13 @@ def main() -> int:
     parser.add_argument("root", nargs="?", default=str(REPO / "data" / "raw" / "elpv"))
     parser.add_argument("--threshold", type=int, default=DUP_THRESHOLD,
                         help="max Hamming distance (of 256 bits) for near-duplicate linkage")
+    parser.add_argument(
+        "--output-dir", type=Path, default=REPO / "data" / "manifests" / "elpv",
+        help="directory for generated split and duplicate manifests",
+    )
     args = parser.parse_args()
-    root = Path(args.root)
+    root = Path(args.root).expanduser().resolve()
+    out_dir = args.output_dir.expanduser().resolve()
     if not root.exists():
         print(f"ELPV raw copy not found at {root}", file=sys.stderr)
         return 1
@@ -100,13 +106,12 @@ def main() -> int:
     )
     errors = validate_split_manifest(manifest, samples)
 
-    out_dir = REPO / "data" / "manifests" / "elpv"
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "near_duplicates.json").write_text(
-        json.dumps({**dup_report,
-                    "grouping_rule": "near-duplicate clusters share one split group (leakage rule)"},
-                   indent=2),
-        encoding="utf-8",
+    write_json(
+        out_dir / "near_duplicates.json",
+        {**dup_report,
+         "grouping_rule": "near-duplicate clusters share one split group (leakage rule)"},
+        allow_nan=False,
     )
     split_manifest = {
         "dataset_id": "elpv",
@@ -128,7 +133,7 @@ def main() -> int:
         "sample_to_group": manifest["sample_to_group"],
         "validation_errors": errors,
     }
-    (out_dir / "split_manifest.json").write_text(json.dumps(split_manifest, indent=2), encoding="utf-8")
+    write_json(out_dir / "split_manifest.json", split_manifest, allow_nan=False)
 
     summary = {
         "n_samples": manifest["n_samples"],
@@ -148,7 +153,7 @@ def main() -> int:
     manifest_bytes = (out_dir / "split_manifest.json").read_bytes()
     import hashlib
     summary["split_manifest_sha256"] = hashlib.sha256(manifest_bytes).hexdigest()
-    (out_dir / "split_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    write_json(out_dir / "split_summary.json", summary, allow_nan=False)
     print(json.dumps(summary, indent=2))
     return 0 if not errors else 2
 
