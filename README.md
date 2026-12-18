@@ -1,4 +1,4 @@
- The runner atomically journals each step, streams logs, enforces a configurable timeout, isolates audit/split artifacts per run, and records compact code/input provenance. Failed runs are preserved; automatic resume is disabled because partial checkpoints are not assumed safe.# Wameed — وميض
+# Wameed — وميض
 
 [![CI](https://github.com/abdelrahmanelharouny/Wameed/actions/workflows/ci.yml/badge.svg)](https://github.com/abdelrahmanelharouny/Wameed/actions/workflows/ci.yml)
 
@@ -175,7 +175,7 @@ CaptureRuntime persists source images and metadata before queue admission, uses 
 
 ## Dataset-last installation policy
 
-The selected local dataset paths are defined in configs/datasets/local_layout.yaml and documented in docs/datasets/final_local_layout.md. ELPV is used for Phase 5, MSPS is shared by Phase 6 detection and Phase 7 segmentation, and SUPSI is limited to protocol-specific electrical proof-of-concept. Run scripts/preflight_datasets.py after placing local data; it never downloads or modifies datasets.
+The selected local dataset paths are defined in configs/datasets/local_layout.yaml and documented in docs/datasets/final_local_layout.md. ELPV is used for Phase 5, MSPS is shared by Phase 6 detection and Phase 7 segmentation, and SUPSI is limited to protocol-specific electrical proof-of-concept. Run scripts/preflight_datasets.py after placing local data; it never downloads or modifies datasets. The one-shot runner atomically journals every step, streams child logs, enforces a configurable timeout, isolates ELPV/SUPSI audit and split outputs per run, and records compact code/input provenance. Failed runs are preserved; automatic resume is disabled because partial checkpoints are not assumed safe.
 
 
 ## Consolidated dataset-last execution
