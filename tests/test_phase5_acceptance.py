@@ -66,7 +66,7 @@ def test_complete_phase5_artifact_package_is_ready_for_review(tmp_path):
         "evaluation": {
             "test_not_used_for_selection": True,
             "test_role": "single held-out evaluation after validation choices",
-            "validation_role": "model selection, temperature calibration and threshold selection",
+            "validation_role": "model selection, temperature calibration and threshold selection are fitted on validation only",
         },
         "models": models,
     })

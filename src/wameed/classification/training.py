@@ -594,7 +594,7 @@ def run_phase5_experiment(
                         "torch": torch_version, "cuda": cuda_version, "hardware": hardware},
         "training": training_config,
         "evaluation": {
-            "validation_role": "model selection, temperature calibration and UNCERTAIN threshold selection",
+            "validation_role": "model selection, temperature calibration and UNCERTAIN threshold selection are fitted on validation only",
             "test_role": "single held-out evaluation after validation choices were frozen",
             "test_not_used_for_selection": True, "evaluation_script_version": EXPERIMENT_VERSION,
         },
