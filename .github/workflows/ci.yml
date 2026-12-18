@@ -178,3 +178,18 @@ jobs:
         run: pip install -e ".[imaging,application,dev]"
       - name: Test inspection persistence, API authentication, reporting and dashboard routes
         run: pytest -q tests/test_phase13_application.py
+
+  phase14-validation:
+    name: Phase 14 validation metrics, OOD and fault injection (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install validation dependencies
+        run: pip install -e ".[imaging,dev]"
+      - name: Test error metrics, specimen split checks, OOD calibration and deterministic faults
+        run: pytest -q tests/test_phase14_validation.py
