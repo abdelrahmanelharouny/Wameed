@@ -274,6 +274,7 @@ class GenICamCameraAdapter(CameraAdapter):
             ) from exc
 
         harvester = Harvester()
+        image_acquirer = None
         try:
             harvester.add_file(str(self.cti_path))
             harvester.update()
@@ -290,6 +291,17 @@ class GenICamCameraAdapter(CameraAdapter):
             image_acquirer = harvester.create({"serial_number": self.serial_number})
             image_acquirer.start()
         except Exception:
+            # start() can fail after partially acquiring device resources. Attempt
+            # every cleanup operation, but preserve the original open failure.
+            if image_acquirer is not None:
+                try:
+                    image_acquirer.stop()
+                except Exception:
+                    pass
+                try:
+                    image_acquirer.destroy()
+                except Exception:
+                    pass
             try:
                 harvester.reset()
             except Exception:
@@ -305,13 +317,26 @@ class GenICamCameraAdapter(CameraAdapter):
         self._ia = None
         self._harvester = None
         self._state = CameraState.DISCONNECTED
+
+        cleanup_errors: list[tuple[str, Exception]] = []
         if image_acquirer is not None:
-            try:
-                image_acquirer.stop()
-            finally:
-                image_acquirer.destroy()
+            for operation in ("stop", "destroy"):
+                try:
+                    getattr(image_acquirer, operation)()
+                except Exception as exc:
+                    cleanup_errors.append((operation, exc))
         if harvester is not None:
-            harvester.reset()
+            try:
+                harvester.reset()
+            except Exception as exc:
+                cleanup_errors.append(("harvester.reset", exc))
+
+        if cleanup_errors:
+            details = "; ".join(
+                f"{operation}: {type(error).__name__}: {error}"
+                for operation, error in cleanup_errors
+            )
+            raise CameraError(f"GenICam cleanup failed: {details}") from cleanup_errors[0][1]
 
     def is_connected(self) -> bool:
         return self._state == CameraState.CONNECTED and self._ia is not None

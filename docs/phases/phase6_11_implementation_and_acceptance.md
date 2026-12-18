@@ -7,7 +7,7 @@ Dataset policy: source datasets and reviewed evidence stay outside Git under dat
 
 The existing MSPS Faster R-CNN remains a one-class defect_region detector because MSPS supplies binary defect-region masks. A separate COCO path supports four human-reviewed classes: micro_crack, finger_interruption, busbar_defect and dark_inactive_region.
 
-Never convert a binary MSPS connected component into a subtype label. Every COCO image entry includes specimen_group identifying the physical cell/module. Train/validation are split by entire specimen groups; the splitter requires every class to occur in at least two distinct training-pool specimens so both train and validation contain it. Held-out test groups must be disjoint and every required class must be represented there.
+Never convert a binary MSPS connected component into a subtype label. This custom training/evaluation path accepts reviewed instance boxes only (iscrowd=0); crowd annotations are rejected because COCO crowd-ignore matching is not implemented. Every COCO image entry includes specimen_group identifying the physical cell/module. Train/validation are split by entire specimen groups; the splitter requires every class to occur in at least two distinct training-pool specimens so both train and validation contain it. Held-out test groups must be disjoint and every required class must be represented there.
 
 The Faster R-CNN model uses smaller anchors and elongated aspect ratios to increase candidate coverage for narrow and elongated defects. Evaluation includes class-wise AP50/AP50:95, precision/recall/F1 at the declared operating threshold, and recall by ground-truth box area (<32², 32²–96², >=96² pixels). Box-area recall is supplementary; crack-specific AP must also be reviewed.
 

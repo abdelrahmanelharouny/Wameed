@@ -161,3 +161,35 @@ def test_multiclass_metrics_reject_invalid_prediction_contracts(prediction, targ
             [target],
             ("micro_crack", "finger_interruption", "busbar_defect", "dark_inactive_region"),
         )
+
+
+
+@pytest.mark.parametrize("iscrowd", [1, 2, -1, "1", True])
+def test_coco_dataset_rejects_unsupported_crowd_annotations(tmp_path, iscrowd):
+    root, annotations = _make_coco(tmp_path, "crowd", ["cell-a", "cell-b", "cell-c"])
+    payload = json.loads(annotations.read_text(encoding="utf-8"))
+    payload["annotations"][0]["iscrowd"] = iscrowd
+    annotations.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(COCOAnnotationError, match="iscrowd|crowd annotations"):
+        COCOBBoxDataset(root, annotations)
+
+
+def test_multiclass_metrics_reject_crowd_ground_truth():
+    predictions = [{
+        "boxes": np.asarray([[10, 10, 18, 18]], dtype=np.float32),
+        "scores": np.asarray([0.9], dtype=np.float32),
+        "labels": np.asarray([1], dtype=np.int64),
+    }]
+    targets = [{
+        "boxes": np.asarray([[10, 10, 18, 18]], dtype=np.float32),
+        "labels": np.asarray([1], dtype=np.int64),
+        "iscrowd": np.asarray([1], dtype=np.int64),
+    }]
+
+    with pytest.raises(ValueError, match="crowd annotations"):
+        evaluate_multiclass_detection(
+            predictions,
+            targets,
+            ("micro_crack", "finger_interruption", "busbar_defect", "dark_inactive_region"),
+        )
