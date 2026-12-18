@@ -1,0 +1,41 @@
+version: 1
+experiment: phase7-msps-binary-defect-region-segmentation
+dataset:
+  id: msps
+  doi: 10.5281/zenodo.21549573
+  declared_license: CC-BY-4.0
+  official_split:
+    train_images: 1000
+    test_images: 500
+  annotation_semantics: binary_expert_mask
+  foreground_classes: [defect_region]
+  group_disjoint: false
+  group_disjoint_reason: public source description lacks module/sequence group identifiers
+split:
+  seed: 42
+  validation_fraction: 0.15
+  stratify_by_image_level_mask_presence: true
+  preserve_official_test: true
+  test_used_for_selection: false
+model:
+  architecture: wameed_unet
+  pretrained: false
+  input_channels: 1
+  output_channels: 1
+  input_size: 320
+  output_semantics: binary_defect_region_mask
+training:
+  loss: bce_with_logits_plus_soft_dice
+  optimizer: adamw
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  epochs: 20
+  batch_size: 4
+  scheduler: reduce_on_plateau
+  scheduler_mode: max
+selection:
+  checkpoint_metric: validation_macro_image_dice_at_0_5
+  threshold_metric: validation_macro_image_dice
+outputs:
+  directory: model_artifacts/phase7/msps
+  commit_weights_to_git: false

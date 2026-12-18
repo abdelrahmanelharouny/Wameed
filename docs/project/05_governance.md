@@ -13,7 +13,7 @@
 | P4 Quality & classical CV | Preprocessing, quality gates | Transformations do not distort crack geometry |
 | P5 Classification | ELPV baseline | Documented performance on non-leaked split with stated limits |
 | P6 Detection | MSPS binary defect-region baseline; PVEL-AD multi-class work is access-gated | Held-out AP50/AP50:95, with derived-box and one-class limits explicit |
-| P7 Segmentation | U-Net → SegFormer | No generalization claim without external test |
+| P7 Segmentation | MSPS binary U-Net baseline; multi-class sources remain license-gated | Held-out Dice/IoU and mask review; no generalization claim without external test |
 | P8 Geometry | Metrics engine | Metrics agree with manual references |
 | P9 Connectivity | Topology graph | Graph connectivity ≠ power loss without calibration |
 | P10 Power model | Calibration | Insufficient data ⇒ ship as experimental/relative only |
@@ -26,7 +26,7 @@
 
 ## 2. Sprint plan (2-week cadence, S01–S16, master §26)
 
-S01 charter/scope/risk → S02 dataset download/inventory → S03 labels/dedup/splits → S04 preprocessing & quality baseline → S05 ELPV classifier + Phase 5.1 real-data acceptance → S06 UCF/Benchmark segmentation (license-gated) → S07 MSPS binary defect-region detection; PVEL-AD fine-grained detection after access approval → S08 cell/module geometry → S09 geometry metrics → S10 electrical graph prototype → S11 SUPSI parsing/calibration → S12 camera adapter/mock stream → S13 real-time inference/optimization → S14 dashboard live view → S15 reports/security/integration → S16 HIL/field validation/release.
+S01 charter/scope/risk → S02 dataset contracts and provenance tooling → S03 loaders/dedup/splits → S04 preprocessing & quality baseline → S05 ELPV classifier + acceptance tooling → S06 MSPS U-Net binary segmentation + mask metrics → S07 MSPS binary defect-region detection; PVEL-AD fine-grained detection after access approval → S08 cell/module geometry → S09 geometry metrics → S10 electrical graph prototype → S11 SUPSI parsing/calibration → S12 camera adapter/mock stream → S13 real-time inference/optimization → S14 dashboard live view → S15 reports/security/integration → S16 HIL/field validation/release.
 **Power-loss calibration and field pilot may require extra sprints; they are never compressed to fit a schedule.**
 
 ## 3. Milestones
@@ -106,3 +106,13 @@ OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical 
 - **Phase 6:** MSPS is the selected source for a one-class defect-region detector. Binary masks are converted to 8-connected component boxes. This is not PVEL-AD's multi-class task. The MSPS archive must be downloaded and audited before real training; no real-data acceptance is recorded from synthetic tests.
 - **License boundary:** MSPS companion repository declares CC BY 4.0; cite the Zenodo DOI and authors. The PVEL-AD request process and written terms remain mandatory for any PVEL-AD use.
 - **Evidence language:** hosted CI and synthetic tests prove software contracts only. They do not close real-data scientific or field-acceptance gates.
+
+---
+
+## 12. Dataset-last development policy and Phase 7 software baseline (2026-12-18)
+
+- **Development order:** complete reusable software contracts, adapters, model code, configuration, artifact formats, CLI workflows and synthetic fixtures before the consolidated local dataset run. Missing local datasets are data-execution gates, not reasons to pause independent software implementation.
+- **Dataset boundary:** the committed dataset registry remains authoritative. No archive, image, mask, or trained weight is added to Git. Each adapter fails closed on schema, pairing, count, and integrity inconsistencies and emits local provenance.
+- **Phase 7:** the first segmentation implementation is a one-class grayscale U-Net on MSPS binary expert masks. MSPS is reused by Phase 6 detection and Phase 7 segmentation. UCF-EL-Defect and BenchmarkELimages remain optional multi-class sources pending license/schema approval.
+- **Test discipline:** validation comes only from official training data; checkpoint and threshold selection never use official test. Synthetic CI proves software contracts only.
+- **Working convention:** main is the sole integration branch. Temporary branches are not created for routine phase work unless isolation is required for a concrete reason.

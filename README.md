@@ -8,7 +8,7 @@
 
 Wameed turns Electroluminescence (EL) images of photovoltaic cells/modules into traceable engineering diagnostics: image quality control → defect classification/detection/segmentation → geometric defect metrics → electrical connectivity analysis → **conditionally** calibrated power-loss estimation — with a hard rule that un-calibrated estimates are never presented as measured watts.
 
-**Current status (2026-12-18):** `main` is the single source of truth. PR #4 consolidated Phase 4.1–4.3 and Phase 5.0 software into `main`. Phase 5.1 adds an evidence validator, but scientific acceptance still requires authorized local ELPV training and domain review. Phase 6 adds a one-class MSPS defect-region detector; real-data training is pending the local MSPS archive. The consolidated main commit passed hosted CI: [run #63](https://github.com/abdelrahmanelharouny/Wameed/actions/runs/50377679739).
+**Current status (2026-12-18):** `main` is the single source of truth. PR #4 consolidated Phase 4.1–4.3 and Phase 5.0 software into `main`. Phase 5.1 adds an evidence validator, but scientific acceptance still requires authorized local ELPV training and domain review. Phase 6 adds a one-class MSPS defect-region detector; Phase 7 adds a U-Net binary-mask segmentation baseline using the same MSPS source; real-data training is pending the local MSPS archive. The consolidated main commit passed hosted CI: [run #63](https://github.com/abdelrahmanelharouny/Wameed/actions/runs/50377679739).
 
 ## Repository map
 
@@ -53,7 +53,7 @@ scripts/
   benchmarks/       bench_imaging (P50/P95 latency + memory; no real-time claims)
 tests/              automated pytest suite (including dataset-gated integration tests)
 CI                  GitHub Actions: core matrix (Python 3.10/3.12) + Phase 5 CPU ML smoke,
-                    Phase 4.3 imaging tooling smoke + Phase 6 CPU detection smoke
+                    Phase 4.3 imaging tooling smoke + Phase 6 CPU detection smoke + Phase 7 CPU segmentation smoke
 reports/            phase0-3 execution, foundation closeout, ELPV/SUPSI audit summaries,
                     phase4 acceptance, benchmarks, denoise-preservation experiment,
                     phase4.1 acceptance + execution reports
@@ -135,3 +135,13 @@ ELPV remains severity-proxy classification, not physical defect-type recognition
 Phase 6 adds a one-class Faster R-CNN ResNet-50 FPN baseline using MSPS. MSPS supplies expert binary segmentation masks, not native instance boxes or 12 fine-grained classes. Wameed converts 8-connected mask components into derived boxes and predicts one class, `defect_region`. The official 1,000/500 train/test partition is retained; validation is carved from the training pool only. The dataset description does not supply source-module grouping identifiers, so no group-disjoint claim is made.
 
 Download and extract the MSPS Zenodo archive locally, pair image/mask files by stem, and run `python scripts/train_phase6_msps.py`. Raw data and model outputs remain outside Git. No real AP score is claimed until the archive is audited, training is run and held-out predictions are reviewed. See `docs/models/phase6_msps_detection_baseline.md` and `reports/phase6_execution_report.md`.
+
+
+## Phase 7 — Binary defect-region segmentation
+
+Phase 7 adds a grayscale U-Net baseline using MSPS expert binary masks. The exact task is one-class pixel-level defect-region segmentation; it is not multi-class defect typing. The adapter uses the same MSPS image/mask layout as Phase 6. Training preserves the official 1,000/500 split, creates validation from official training only, selects checkpoint and operating threshold without touching test, and writes metrics, predictions, hashes and a Model Card outside Git.
+
+    pip install -e ".[imaging,segmentation,dev]"
+    python scripts/train_phase7_msps.py --device auto
+
+Implementation and synthetic tests are code-readiness evidence, not empirical acceptance. Real-data claims remain pending the local MSPS archive and domain review. See docs/models/phase7_msps_segmentation_baseline.md.

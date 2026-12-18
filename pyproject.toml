@@ -38,6 +38,10 @@ detection = [
     "torch>=2.2,<3",
     "torchvision>=0.17,<1",
 ]
+segmentation = [
+    "numpy>=1.24",
+    "torch>=2.2,<3",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
