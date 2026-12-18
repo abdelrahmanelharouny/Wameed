@@ -123,3 +123,11 @@ def test_single_expected_axis_is_enforced(rectified_module):
     assert grid["verification"]["count_match"] is False
     assert grid["found"] is False
     assert "COUNT_MISMATCH" in grid["reason_codes"]
+
+
+
+def test_invalid_minimum_cell_size_and_boolean_dimensions_are_rejected(rectified_module):
+    with pytest.raises(ValueError, match="min_cell_size_px"):
+        detect_cell_grid(rectified_module, min_cell_size_px=0)
+    with pytest.raises(ValueError, match="expected_rows"):
+        detect_cell_grid(rectified_module, expected_rows=True)
