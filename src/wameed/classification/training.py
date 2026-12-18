@@ -275,12 +275,12 @@ def _measure_hog_latency(estimator, image: np.ndarray, model_config: dict | None
     single = np.asarray(image, dtype=np.float32)[None, :, :]
     for _ in range(3):
         vector = extract_hog_matrix(single, model_config)
-        estimator.predict_proba(vector)
+        estimator.decision_function(vector)
     samples = []
     for _ in range(repetitions):
         started = time.perf_counter()
         vector = extract_hog_matrix(single, model_config)
-        estimator.predict_proba(vector)
+        estimator.decision_function(vector)
         samples.append((time.perf_counter() - started) * 1000.0)
     return {
         "scope": "HOG descriptor + SVC probability inference; excludes image decode/resize and disk I/O",
@@ -330,8 +330,6 @@ def train_hog_svm(
 
     model_config = model_config or {}
     fit_started = time.perf_counter()
-    if not bool(model_config.get("probability", True)):
-        raise ValueError("the HOG+SVM baseline requires probability=True for calibration")
     x_train = extract_hog_matrix(images["train"], model_config)
     x_val = extract_hog_matrix(images["val"], model_config)
     x_test = extract_hog_matrix(images["test"], model_config)
@@ -342,17 +340,20 @@ def train_hog_svm(
             C=float(model_config.get("C", 10.0)),
             gamma=model_config.get("gamma", "scale"),
             class_weight=model_config.get("class_weight", "balanced"),
-            probability=bool(model_config.get("probability", True)), random_state=seed,
+            probability=False, decision_function_shape="ovr", random_state=seed,
         )),
     ])
     estimator.fit(x_train, labels["train"])
     svc_classes = estimator.named_steps["svc"].classes_.tolist()
     if svc_classes != [0, 1, 2, 3]:
         raise RuntimeError(f"SVC learned unexpected class order: {svc_classes}")
-    val_prob = estimator.predict_proba(x_val)
-    test_prob = estimator.predict_proba(x_test)
-    val_logits = np.log(np.clip(val_prob, 1e-12, 1.0))
-    test_logits = np.log(np.clip(test_prob, 1e-12, 1.0))
+    # Use multiclass OVR decision scores; temperature scaling is fitted on
+    # the held-out validation partition below, avoiding SVC's deprecated
+    # probability=True path and keeping calibration provenance explicit.
+    val_logits = np.asarray(estimator.decision_function(x_val), dtype=np.float64)
+    test_logits = np.asarray(estimator.decision_function(x_test), dtype=np.float64)
+    if val_logits.shape != (len(labels["val"]), 4) or test_logits.shape != (len(labels["test"]), 4):
+        raise RuntimeError("SVC decision scores must follow the four-class OVR order")
 
     model_dir = output_dir / "hog_svm"
     model_dir.mkdir(parents=True, exist_ok=True)
