@@ -104,3 +104,22 @@ FR-001..FR-020 adopt the master reference §6 verbatim-in-meaning; this SRS adds
 
 ## 7. Traceability
 See `requirements_traceability_matrix.md` for requirement → phase → artifact mapping. Phase 0–3 implemented subset: DATA-001..008, ML-007, FR-003 (mock capture metadata), HW abstraction (HW-004/005 interface), FR-020 foundations (audit logs to be wired in P11).
+
+
+---
+
+## Phase 5 classification addendum
+
+The Phase 5 classification task uses ELPV's native cell-level `defect_probability` as an **ordered severity proxy** with four levels (0, 1/3, 2/3, 1). These levels are not physical defect classes and must not be mapped to crack, finger, busbar, corrosion, or electrical-connectivity ontology labels. Equivalent decimal serializations of the middle levels are accepted within the documented tolerance while native values are preserved.
+
+| ID | Requirement | Pri | Verify | Phase |
+|---|---|---|---|---|
+| ML-011 | ELPV classification must preserve four ordered severity levels and distinguish severity-proxy prediction from physical defect-type recognition | Must | T+I | P5 |
+| ML-012 | Compare HOG+SVM with exactly one representative CNN baseline; disclose class balancing and validation-only model selection | Must | T | P5 |
+| ML-013 | Training must enforce pinned split identity, group exclusivity, full sample coverage and exact-image hash leakage checks | Must | T | P5 |
+| ML-014 | Fit probability temperature and `UNCERTAIN` threshold on validation only; never use test for selection or calibration | Must | T | P5 |
+| ML-015 | Report per-level metrics, ordinal error, calibration (ECE/Brier), mono/poly subgroup results, failure examples and latency | Must | T+A | P5 |
+| ML-016 | Each trained model must emit a Model Card and reproducible experiment record including data/split/config/code/environment/checkpoint provenance | Must | I+T | P5 |
+| ML-017 | Trained artifacts and licensed-derived predictions stay outside Git; respect ELPV CC BY-NC-SA 4.0 restrictions | Must | I | P5 |
+
+**Verification status:** implementation and synthetic smoke tests are delivered in `phase5-classification-baseline`. ML-011..ML-017 must not be reported as scientifically accepted until authorized real ELPV execution and held-out review pass the Phase 5 acceptance report.
