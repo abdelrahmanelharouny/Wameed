@@ -119,7 +119,7 @@ def test_power_model_rejects_reference_observed_condition_mismatch():
         (
             {"protocol_id": "HALOGEN-TEST-V1", "instrument_calibration_id": "POWER-METER-CAL-01",
              "condition_id": "ALT-IRRADIANCE"},
-            "condition_id is outside",
+            "condition_id does not match",
         ),
     ],
 )

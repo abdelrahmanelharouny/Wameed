@@ -356,11 +356,11 @@ class GenICamCameraAdapter(CameraAdapter):
                     )
                 if pixel_format in {"Mono8", "MONO8"}:
                     array = raw.astype(np.uint8, copy=False).reshape(height, width).copy()
-                    image = Image.fromarray(array, mode="L")
+                    image = Image.fromarray(array)
                     bit_depth = 8
                 elif pixel_format in {"Mono16", "MONO16"}:
                     array = raw.astype(np.uint16, copy=False).reshape(height, width).copy()
-                    image = Image.fromarray(array, mode="I;16")
+                    image = Image.fromarray(array)
                     bit_depth = 16
                 else:
                     raise UnsupportedPixelFormat(
