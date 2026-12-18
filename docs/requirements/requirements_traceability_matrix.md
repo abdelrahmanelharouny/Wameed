@@ -49,3 +49,24 @@ Phase 4.1 acceptance criteria (P41-001..020) traced to artifacts and executable 
 | P41-018 CI implemented | `.github/workflows/ci.yml` | **BLOCKED** — workflow file is not present in the branch; local ruff/pytest evidence is not a hosted CI run |
 | P41-019 docs reflect implementation | spec rev 1.1, D-014..D-019, README | this matrix + reports |
 | P41-020 acceptance + execution reports | `reports/phase4.1_*.md` | committed on `phase4.1-hardening` |
+
+---
+
+# Phase 4.2 appendix (2026-12-18) — Correctness & Acceptance Preflight
+
+| Criterion | Artifact(s) | Executable evidence |
+|---|---|---|
+| P42-001/002/003 group leakage and split metadata | `data/splits.py`, ELPV split generator | corrupted-group, incomplete-map, duplicate-ID tests |
+| P42-004/005 full-module enhancement scheduling | `imaging/pipeline.py`, `configs/imaging/mock_module.yaml` | default-stage and omitted-stage regression tests |
+| P42-006/007 partial cell feature reporting | `imaging/pipeline.py`, `imaging/errors.py` | partial subset and total cell-feature failure tests |
+| P42-008/009 grid expectations and parameter validation | `imaging/grid.py` | single-axis, boolean, and invalid-size tests |
+| P42-010/011/012 image input and provenance | `imaging/io.py` | palette RGB decode, bit-depth provenance, channel-count tests |
+| P42-013 coordinate transform integrity | `imaging/coordinates.py` | singular transform explicitly marked valid is rejected |
+| P42-014 stage/config ordering | `imaging/pipeline.py` | duplicate stages, dependency order, invalid crop margin tests |
+| P42-015 dependency-version-stable tests | `tests/test_imaging_errors.py`, `tests/test_imaging_io_p41.py`, `tests/test_camera.py` | deterministic enhancement failure, Pillow 16-bit fixture, correct black-level formula |
+| P42-016/017/018 lint and test matrix | `.github/workflows/ci.yml` | run #18: Ruff pass; 208 passed / 0 failed / 7 explicit skips on Python 3.10 and 3.12 |
+| P42-019 hosted CI delivery | `.github/workflows/ci.yml` | GitHub Actions run #18: https://github.com/abdelrahmanelharouny/Wameed/actions/runs/50362894287 |
+| P42-020 acceptance documentation | `reports/phase4.2_preflight_fixes.md`, `reports/phase4.2_acceptance_report.md` | documented findings, evidence, limitations, and merge boundary |
+
+The seven skips remain dataset-gated ELPV/SUPSI integration checks; hosted CI does not have the licensed local data copies.
+
