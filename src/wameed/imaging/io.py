@@ -228,12 +228,16 @@ def load_image(path: Path | str, image_id: str | None = None) -> ValidatedImage:
     if height < 8 or width < 8:
         raise ImageValidationError(f"image too small ({width}x{height}) for analysis: {path.name}")
 
-    bit_depth = _mode_bit_depth(pil_mode)
-    if bit_depth < MIN_BIT_DEPTH:
+    source_bit_depth = _mode_bit_depth(pil_mode)
+    if source_bit_depth < MIN_BIT_DEPTH:
         raise ImageValidationError(
-            f"unsupported bit depth {bit_depth} (<{MIN_BIT_DEPTH}) in {path.name}"
+            f"unsupported bit depth {source_bit_depth} (<{MIN_BIT_DEPTH}) in {path.name}"
         )
     sem = _depth_semantics(arr)
+    # Keep the legacy bit_depth field aligned with the decoded analysis array
+    # (bits_per_channel * n_channels). Preserve the file's encoded depth
+    # separately because palette images may expand from 8-bit indices to RGB(A).
+    bit_depth = sem["total_nominal_depth"]
     prov = ImageProvenance(
         image_id=image_id or path.stem,
         source_type="file",
@@ -256,6 +260,7 @@ def load_image(path: Path | str, image_id: str | None = None) -> ValidatedImage:
         format=pil_format,
         extra={
             "load_ms": round((time.perf_counter() - t0) * 1000, 3),
+            "source_bit_depth": source_bit_depth,
             **({"palette_decoded": True, "decoded_mode": decoded_mode}
                if pil_mode == "P" else {}),
         },
