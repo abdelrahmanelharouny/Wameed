@@ -419,6 +419,15 @@ def calibrated_geometry_metrics(
         item["bbox_corners_xy_mm"] = corners.tolist()
         components.append(item)
 
+    if cell_grid is not None:
+        for component in components:
+            component_centroid = component["centroid_xy_mm"]
+            component["cell_assignment"] = map_xy_to_cell(
+                float(component_centroid[0]),
+                float(component_centroid[1]),
+                cell_grid,
+            )
+
     result = {
         **base,
         "physical_measurements_available": True,

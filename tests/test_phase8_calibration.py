@@ -103,3 +103,21 @@ def test_cell_grid_distinguishes_cell_gap_and_outside_module():
     assert map_xy_to_cell(50, 50, grid)["cell_id"] == "R01C01"
     assert map_xy_to_cell(102, 50, grid)["location_type"] == "inter_cell_gap"
     assert map_xy_to_cell(300, 50, grid)["location_type"] == "outside_module"
+
+
+def test_each_defect_component_gets_its_own_module_cell_assignment():
+    calibration = _calibration()
+    mask = np.zeros((128, 128), dtype=np.uint8)
+    mask[30:50, 30:50] = 255
+    mask[30:50, 80:100] = 255
+    grid = CellGrid(
+        origin_x_mm=0, origin_y_mm=0, columns=2, rows=1,
+        cell_width_mm=45, cell_height_mm=45, gap_x_mm=10, gap_y_mm=0,
+        module_id="module-components",
+    )
+    result = calibrated_geometry_metrics(mask, calibration, cell_grid=grid)
+    assignments = [
+        component["cell_assignment"]["cell_id"]
+        for component in result["components"]
+    ]
+    assert assignments == ["R01C01", "R01C02"]
