@@ -106,3 +106,30 @@ def test_validate_stage_records_rules():
     rep = ImagingPipeline("configs/imaging/elpv.yaml").run(validate_arr(cell))
     v = rep.stage("validate")
     assert v.outputs["passed"] is True
+
+
+
+def test_duplicate_or_misordered_stages_are_rejected():
+    cfg = load_pipeline_config("configs/imaging/mock_module.yaml")
+    duplicate = dict(cfg)
+    duplicate["pipeline"] = {
+        **cfg["pipeline"],
+        "stages": ["validate", "quality", "grid", "grid"],
+    }
+    with pytest.raises(ValueError, match="duplicate stage"):
+        ImagingPipeline(duplicate)
+
+    misordered = dict(cfg)
+    misordered["pipeline"] = {
+        **cfg["pipeline"],
+        "stages": ["validate", "quality", "grid", "rectify"],
+    }
+    with pytest.raises(ValueError, match="rectify.*precede.*grid"):
+        ImagingPipeline(misordered)
+
+
+def test_invalid_structure_crop_margin_is_rejected():
+    cfg = load_pipeline_config("configs/imaging/mock_module.yaml")
+    cfg["params"]["structures"]["interior_margin_frac"] = 0.5
+    with pytest.raises(ValueError, match="interior_margin_frac"):
+        ImagingPipeline(cfg)
