@@ -94,7 +94,9 @@ def _validate_expectations(expected_rows: int | None,
                            expected_cols: int | None) -> None:
     """Expected grid dimensions are configurable and must be sane when given."""
     for name, value in (("expected_rows", expected_rows), ("expected_cols", expected_cols)):
-        if value is not None and (not isinstance(value, int) or value < 1):
+        if value is not None and (
+            isinstance(value, bool) or not isinstance(value, int) or value < 1
+        ):
             raise ValueError(f"{name} must be a positive int when provided, got {value!r}")
 
 
@@ -110,6 +112,11 @@ def detect_cell_grid(rectified_gray: np.ndarray,
     ``reasons``. Raises nothing: failures are reported via ``found=False``.
     """
     _validate_expectations(expected_rows, expected_cols)
+    if isinstance(min_cell_size_px, bool) or not isinstance(min_cell_size_px, int) \
+            or min_cell_size_px < 1:
+        raise ValueError("min_cell_size_px must be a positive int")
+    if not np.isfinite(max_size_cv) or max_size_cv < 0:
+        raise ValueError("max_size_cv must be a finite non-negative number")
     h, w = rectified_gray.shape[:2]
     img = rectified_gray.astype(np.uint8)
     blurred = cv2.GaussianBlur(img, (7, 7), 0)
@@ -172,13 +179,18 @@ def detect_cell_grid(rectified_gray: np.ndarray,
 
     # expected-count match — informative only, never overrides geometry
     count_match: bool | None = None
-    if expected_rows is not None and expected_cols is not None:
-        count_match = bool(n_rows == expected_rows and n_cols == expected_cols)
+    if expected_rows is not None or expected_cols is not None:
+        rows_match = expected_rows is None or n_rows == expected_rows
+        cols_match = expected_cols is None or n_cols == expected_cols
+        count_match = bool(rows_match and cols_match)
         if not count_match:
+            expected_rows_text = "*" if expected_rows is None else str(expected_rows)
+            expected_cols_text = "*" if expected_cols is None else str(expected_cols)
             reason_codes.append(REASON_COUNT_MISMATCH)
             reasons.append(
                 f"grid mismatch: found {n_rows}x{n_cols}, expected "
-                f"{expected_rows}x{expected_cols}")
+                f"{expected_rows_text}x{expected_cols_text}"
+            )
     checks["count_match"] = count_match
 
     # uniformity (recorded uncertainty signal, not a hard gate by default)

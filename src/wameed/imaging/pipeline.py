@@ -75,7 +75,7 @@ from .structures import detect_metallization
 VALID_MODES = {"cell_level", "full_module"}
 DEFAULT_STAGES = {
     "cell_level": ["validate", "quality", "enhance", "features"],
-    "full_module": ["validate", "quality", "rectify", "grid",
+    "full_module": ["validate", "quality", "enhance", "rectify", "grid",
                     "structures", "cell_features"],
 }
 
@@ -153,6 +153,30 @@ class ImagingPipeline:
         }
         if unknown:
             raise ValueError(f"unknown stages in config: {sorted(unknown)}")
+        if len(set(self.stages)) != len(self.stages):
+            raise ValueError("pipeline.stages must not contain duplicate stage names")
+
+        # Enforce the dependency order whenever both stages are configured.
+        # This prevents reports that look complete even though a dependent
+        # stage ran before its prerequisite (for example structures before grid).
+        positions = {name: index for index, name in enumerate(self.stages)}
+        ordered_pairs = (
+            ("validate", "quality"),
+            ("quality", "enhance"),
+            ("quality", "features"),
+            ("enhance", "features"),
+            ("enhance", "rectify"),
+            ("rectify", "grid"),
+            ("grid", "structures"),
+            ("grid", "cell_features"),
+        )
+        for prerequisite, dependent in ordered_pairs:
+            if (prerequisite in positions and dependent in positions
+                    and positions[prerequisite] >= positions[dependent]):
+                raise ValueError(
+                    f"pipeline stage order invalid: '{prerequisite}' must precede '{dependent}'"
+                )
+
         if "rectify" in self.stages or "grid" in self.stages:
             if self.mode != "full_module":
                 raise ValueError("rectification/grid stages require pipeline.mode=full_module "
@@ -162,9 +186,21 @@ class ImagingPipeline:
         # feature params surface at construction, never mid-run.
         enhance_params = dict(self.config.get("params", {}).get("enhance", {}))
         self._enhance_ops = validate_ops(enhance_params.get("ops", []))
+        if self._enhance_ops and "enhance" not in self.stages:
+            raise ValueError(
+                "enhancement ops are configured, but pipeline.stages omits 'enhance'; "
+                "add the stage after quality so the configured operations are not ignored"
+            )
         features_params = dict(self.config.get("params", {}).get("features", {}))
         self._feature_params = resolve_feature_params(features_params)
         grid_params = dict(self.config.get("params", {}).get("grid", {}))
+        if "structures" in self.stages:
+            structure_params = dict(self.config.get("params", {}).get("structures", {}))
+            margin = float(structure_params.get("interior_margin_frac", 0.06))
+            if not np.isfinite(margin) or not 0.0 <= margin < 0.5:
+                raise ValueError(
+                    "structures.interior_margin_frac must be finite and in [0, 0.5)"
+                )
         size = grid_params.get("rectified_size", [800, 600])
         if (not isinstance(size, (list, tuple)) or len(size) != 2
                 or not all(isinstance(v, int) and v >= 8 for v in size)):
@@ -385,8 +421,7 @@ class ImagingPipeline:
                     stage="grid",
                     details={"reason_codes": grid["reason_codes"],
                              "checks": grid["checks"]})
-            if grid_params.get("expected_rows") and \
-                    not grid["verification"]["count_match"]:
+            if grid["verification"]["count_match"] is False:
                 report.warnings.append("cell grid count mismatch: " +
                                        "; ".join(grid["reasons"]))
 
@@ -501,11 +536,23 @@ class ImagingPipeline:
                     err.E401_FEATURES,
                     "per-cell feature extraction failed for every extracted cell",
                     stage="cell_features",
-                    details={"failed_cells": failed_cells})
+                    details={"failed_cells": failed_cells},
+                    invalidates=["cell_features"])
             if failed_cells:
-                report.partial_results["degraded_notes"].append(
-                    f"cell_features skipped {len(failed_cells)} cell(s) with "
-                    "incompatible shape/config (recorded per cell)")
+                note = (
+                    f"cell_features skipped {len(failed_cells)} of {len(report.cells)} "
+                    "cell(s) with incompatible shape/config; see partially_available_outputs"
+                )
+                report.status = "partial"
+                report.completion_state = f"partial result: {note}"
+                report.partial_results["degraded_notes"].append(note)
+                report.partial_results.setdefault("partially_available_outputs", {})[
+                    "cell_features"
+                ] = {
+                    "expected_cell_count": len(report.cells),
+                    "available_cell_ids": [item["cell_id"] for item in summaries],
+                    "failed_cells": failed_cells,
+                }
             report.features = {"per_cell": summaries, "params_used":
                                {k: (list(v) if isinstance(v, tuple) else v)
                                 for k, v in params.items()}}

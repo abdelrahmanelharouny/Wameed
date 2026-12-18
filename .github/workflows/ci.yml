@@ -1,0 +1,93 @@
+# Wameed CI — Phase 4.2 pre-Phase-5 preflight
+#
+# Licensed datasets are never committed. Dataset-backed tests must report
+# their explicit skips when authorized local copies are unavailable.
+
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - phase4
+      - phase4.1-hardening
+      - phase4.2-preflight-fixes
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keep only the latest push for this branch running while changes are being
+# iterated; the final accepted commit still receives the full matrix.
+concurrency:
+  group: wameed-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ruff
+        run: python -m pip install --upgrade pip && pip install ruff==0.17.6
+      - name: Ruff check (src, tests, scripts)
+        run: ruff check src tests scripts
+
+  test:
+    name: tests (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install project and imaging dependencies
+        run: pip install -e ".[imaging,dev]"
+      - name: Show environment
+        run: |
+          python -c "import sys, numpy, cv2, skimage, PIL; print(sys.version); print('numpy', numpy.__version__); print('cv2', cv2.__version__); print('skimage', skimage.__version__); print('pillow', PIL.__version__)"
+      - name: Run full test suite with explicit dataset skip reporting
+        run: pytest -rs --junitxml=pytest-results.xml
+      - name: Summarize test outcomes and skips
+        if: always()
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          report = Path("pytest-results.xml")
+          if not report.exists():
+              raise SystemExit("pytest did not produce pytest-results.xml")
+          root = ET.parse(report).getroot()
+          suites = [root] if root.tag == "testsuite" else list(root)
+          for suite in suites:
+              print(
+                  f"tests={suite.get('tests')} failures={suite.get('failures')} "
+                  f"errors={suite.get('errors')} skipped={suite.get('skipped')}"
+              )
+              for case in suite.iter("testcase"):
+                  skipped = case.find("skipped")
+                  if skipped is not None:
+                      print(
+                          f"SKIPPED {case.get('classname')}.{case.get('name')}: "
+                          f"{(skipped.get('message') or '').strip()}"
+                      )
+          PY
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-results-py${{ matrix.python-version }}
+          path: pytest-results.xml
+          if-no-files-found: error

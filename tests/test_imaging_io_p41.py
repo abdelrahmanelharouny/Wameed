@@ -55,7 +55,8 @@ def test_black_level_correction_recorded():
     assert g[0, 0] == 0                      # below black level -> clipped to 0
     assert rec["clipped_low_pixels"] >= 1
     assert rec["policy"]["black_level"] == 1500
-    assert img[0, 1] * 255 / (65535 - 1500) - g[0, 1] < 1.0
+    expected = (int(img[0, 1]) - 1500) * 255 / (65535 - 1500)
+    assert abs(expected - int(g[0, 1])) < 1.0
 
 
 def test_white_level_clipping_and_saturation_preserved():
@@ -176,7 +177,9 @@ def test_bit_depth_semantics_decomposed():
 def test_native_16bit_file_load_preserves_dtype(tmp_path):
     p = tmp_path / "native16.png"
     arr = np.tile(np.linspace(100, 60000, 64, dtype=np.uint16), (64, 1))
-    Image.fromarray(arr, mode="I;16").save(p)
+    # Let Pillow infer the native 16-bit grayscale mode from the uint16 array;
+    # passing an explicit mode is rejected by newer Pillow releases.
+    Image.fromarray(arr).save(p)
     v = load_image(p)
     assert v.provenance.native_dtype == "uint16"
     assert v.provenance.bits_per_channel == 16
@@ -198,3 +201,30 @@ def test_pipeline_records_conversion_record(tmp_path):
     assert conv["lossy"] is True
     assert conv["policy"]["method"] == "fixed_range_linear"
     assert "observed-max" in " ".join(conv["notes"])
+
+
+
+def test_palette_png_is_decoded_before_grayscale_conversion(tmp_path):
+    palette = Image.new("P", (16, 16))
+    palette_values = [0, 0, 0, 255, 0, 0] + [0] * (768 - 6)
+    palette.putpalette(palette_values)
+    palette.putdata([1] * (16 * 16))
+    path = tmp_path / "palette.png"
+    palette.save(path)
+
+    loaded = load_image(path)
+    assert loaded.provenance.native_mode == "P"
+    assert loaded.image.ndim == 3
+    assert loaded.provenance.extra["palette_decoded"] is True
+    assert loaded.image[0, 0].tolist() == [255, 0, 0]
+    assert loaded.provenance.bit_depth == 24
+    assert loaded.provenance.total_nominal_depth == 24
+    assert loaded.provenance.extra["source_bit_depth"] == 8
+
+    gray, _ = convert_to_grayscale(loaded.image)
+    assert gray.mean() == pytest.approx(0.299 * 255, abs=1.5)
+
+
+def test_validate_array_rejects_unsupported_channel_counts():
+    with pytest.raises(ImageValidationError, match="unsupported channel count 2"):
+        validate_array(np.zeros((16, 16, 2), dtype=np.uint8), "two-channel")

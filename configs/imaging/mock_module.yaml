@@ -4,7 +4,7 @@
 # CWRU availability (registry) or Wameed field captures (L7).
 pipeline:
   mode: full_module
-  stages: [validate, quality, rectify, grid, structures, cell_features]
+  stages: [validate, quality, enhance, rectify, grid, structures, cell_features]
 params:
   quality:
     threshold_source: "configs/imaging/quality_thresholds.yaml (placeholder defaults)"

@@ -41,6 +41,9 @@ def group_split(
     samples = list(samples)
     if not samples:
         raise ValueError("no samples to split")
+    sample_ids = [s.sample_id for s in samples]
+    if len(set(sample_ids)) != len(sample_ids):
+        raise ValueError("sample_id values must be unique before splitting")
 
     def resolve_group(s: Sample) -> str:
         if group_key is None:
@@ -50,10 +53,12 @@ def group_split(
         return str(group_key(s))
 
     groups: dict[str, list[Sample]] = defaultdict(list)
+    sample_to_group: dict[str, str] = {}
     strata_of_group: dict[str, str] = {}
     for s in samples:
         g = resolve_group(s)
         groups[g].append(s)
+        sample_to_group[s.sample_id] = g
         if strata_key is not None and g not in strata_of_group:
             strata_of_group[g] = strata_key(groups[g][0])
 
@@ -100,7 +105,10 @@ def group_split(
         "n_samples": len(samples),
         "n_groups": len(group_ids),
         "group_sizes": {g: len(groups[g]) for g in sorted(groups)},
+        # group_assignment is group_id -> split; sample_to_group is the
+        # independent sample_id -> group_id mapping used by the validator.
         "group_assignment": dict(sorted(assigned.items())),
+        "sample_to_group": dict(sorted(sample_to_group.items())),
         "split_sample_ids": {k: sorted(v) for k, v in split_samples.items()},
         "split_sizes": {k: len(v) for k, v in split_samples.items()},
         "stratified": strata_key is not None,
@@ -113,7 +121,28 @@ def validate_split_manifest(manifest: dict, samples: Iterable[Sample]) -> list[s
     sample_list = list(samples)
     ids = {s.sample_id for s in sample_list}
     sha_of: dict[str, str | None] = {s.sample_id: s.sha256 for s in sample_list}
-    group_of: dict[str, str] = manifest["group_assignment"]
+    group_assignment = manifest.get("group_assignment", {})
+    if not isinstance(group_assignment, dict):
+        errors.append("group_assignment must be a group_id -> split mapping")
+        group_assignment = {}
+    sample_to_group = manifest.get("sample_to_group")
+    if not isinstance(sample_to_group, dict):
+        errors.append(
+            "group integrity cannot be independently verified: "
+            "manifest is missing the sample_id -> group_id mapping"
+        )
+        sample_to_group = {}
+    else:
+        missing_group_map = ids - set(sample_to_group)
+        extra_group_map = set(sample_to_group) - ids
+        if missing_group_map:
+            errors.append(
+                f"sample_to_group is missing sample IDs: {sorted(missing_group_map)[:10]}"
+            )
+        if extra_group_map:
+            errors.append(
+                f"sample_to_group references unknown sample IDs: {sorted(extra_group_map)[:10]}"
+            )
 
     assigned: list[str] = []
     for split, split_ids in manifest["split_sample_ids"].items():
@@ -135,10 +164,20 @@ def validate_split_manifest(manifest: dict, samples: Iterable[Sample]) -> list[s
             split_of_sample[sid] = split
     group_to_splits: dict[str, set[str]] = defaultdict(set)
     for sid in assigned:
-        group_to_splits[group_of.get(sid, sid)].add(split_of_sample[sid])
-    for g, splits in sorted(group_to_splits.items()):
+        group_id = sample_to_group.get(sid)
+        if group_id is not None:
+            group_to_splits[str(group_id)].add(split_of_sample[sid])
+    for group_id, splits in sorted(group_to_splits.items()):
         if len(splits) > 1:
-            errors.append(f"group {g} spans multiple splits: {sorted(splits)}")
+            errors.append(f"group {group_id} spans multiple splits: {sorted(splits)}")
+        declared_split = group_assignment.get(group_id)
+        if declared_split is None:
+            errors.append(f"group_assignment is missing group: {group_id}")
+        elif len(splits) == 1 and declared_split != next(iter(splits)):
+            errors.append(
+                f"group_assignment mismatch for {group_id}: "
+                f"declared {declared_split}, actual {next(iter(splits))}"
+            )
 
     # exact-duplicate leakage across splits (only when hashes are available)
     hash_to_splits: dict[str, set[str]] = defaultdict(set)
