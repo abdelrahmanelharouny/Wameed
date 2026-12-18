@@ -88,9 +88,12 @@ def test_preflight_blocks_partial_optional_annotations_and_orphan_cell_grid(tmp_
     )
 
     report = check_dataset_readiness(raw_root)
-    blockers = {item["dataset_id"]: item for item in report["blockers"]}
-    assert blockers["phase6_multiclass_annotations"]["status"] == "INVALID"
-    assert blockers["phase8_planar_calibration"]["status"] == "INVALID"
+    blockers = {item["dataset_id"] for item in report["blockers"]}
+    datasets = {item["dataset_id"]: item for item in report["datasets"]}
+    assert "phase6_multiclass_annotations" in blockers
+    assert datasets["phase6_multiclass_annotations"]["status"] == "INVALID"
+    assert "phase8_planar_calibration" in blockers
+    assert datasets["phase8_planar_calibration"]["status"] == "INVALID"
 
 
 def test_preflight_blocks_partial_camera_and_topology_evidence(tmp_path):
@@ -107,6 +110,9 @@ def test_preflight_blocks_partial_camera_and_topology_evidence(tmp_path):
     topology.mkdir(parents=True)
 
     report = check_dataset_readiness(raw_root)
-    blockers = {item["dataset_id"]: item for item in report["blockers"]}
-    assert blockers["camera_reference"]["status"] == "INVALID"
-    assert blockers["topology_annotations"]["status"] == "INVALID"
+    blockers = {item["dataset_id"] for item in report["blockers"]}
+    datasets = {item["dataset_id"]: item for item in report["datasets"]}
+    assert "camera_reference" in blockers
+    assert datasets["camera_reference"]["status"] == "INVALID"
+    assert "topology_annotations" in blockers
+    assert datasets["topology_annotations"]["status"] == "INVALID"
