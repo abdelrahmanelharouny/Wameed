@@ -63,7 +63,7 @@ def test_independent_check_error_blocks_calibration_acceptance():
             [[10, 10], [110, 10], [110, 110], [10, 110]],
             [[0, 0], [100, 0], [100, 100], [0, 100]],
             check_pixel_points=[[30, 30], [90, 30], [90, 90], [30, 90]],
-            check_physical_points_mm=[[20, 20], [80, 20], [80, 80], [20, 80]],
+            check_physical_points_mm=[[20, 20], [80, 20], [80, 80], [20, 95]],
             image_shape_hw=(128, 128),
             source_image_sha256="a" * 64,
             reference_description="target",

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
+from pathlib import Path
 import time
 
 import pytest
@@ -245,17 +246,20 @@ def test_runtime_survives_status_event_log_write_failure(tmp_path, monkeypatch):
         MockCamera(seed=7), lambda frame, folder: {"ok": True}, tmp_path / "runtime"
     )
     runtime.start()
-    original_event = runtime._event
-    monkeypatch.setattr(
-        runtime, "_event",
-        lambda *args, **kwargs: (_ for _ in ()).throw(OSError("injected disk failure")),
-    )
+    original_open = Path.open
+    event_path = (tmp_path / "runtime" / "events.jsonl").resolve()
+
+    def failing_event_open(path, *args, **kwargs):
+        if path.resolve() == event_path:
+            raise OSError("injected event-log disk failure")
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", failing_event_open)
     capture_id = runtime.capture_once()
     assert runtime.wait_until_idle(timeout=5)
-    monkeypatch.setattr(runtime, "_event", original_event)
     runtime.stop()
     assert _status(tmp_path / "runtime", capture_id)["status"] == "COMPLETE"
-    assert runtime.snapshot()["worker_error_count"] >= 1
+    assert runtime.snapshot()["event_error_count"] >= 1
 
 
 def test_runtime_lifecycle_and_shutdown_contract(tmp_path):

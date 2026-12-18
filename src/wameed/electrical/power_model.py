@@ -235,7 +235,7 @@ def fit_power_loss_calibration(
     split_bytes = json.dumps(split_record, sort_keys=True, separators=(",", ":")).encode()
     model = {
         "schema_version": "wameed.power-loss-calibration-model.v1",
-        "model_type": "nonnegative_linear_physics-informed_feature_calibration",
+        "model_type": "nonnegative_linear_physics_informed_feature_calibration",
         "feature_names": list(FEATURE_NAMES),
         "feature_scales": FEATURE_SCALES,
         "coefficients": {

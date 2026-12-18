@@ -95,7 +95,7 @@ def test_multiclass_metrics_report_per_class_and_small_object_recall():
     assert result["per_class"]["micro_crack"]["AP50"] == pytest.approx(1.0)
     assert result["per_class"]["finger_interruption"]["AP50"] is None
     assert result["recall_by_ground_truth_box_area"]["small"]["recall"] == pytest.approx(1.0)
-    assert result["recall_by_ground_truth_box_area"]["large"]["recall"] == pytest.approx(1.0)
+    assert result["recall_by_ground_truth_box_area"]["medium"]["recall"] == pytest.approx(1.0)
 
 
 def test_coco_specimen_split_requires_each_class_in_two_physical_groups(tmp_path):
