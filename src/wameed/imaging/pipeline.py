@@ -125,8 +125,9 @@ def _crop_interior(patch: np.ndarray, frac: float) -> tuple[np.ndarray, tuple[in
 
 
 def load_pipeline_config(path: Path | str) -> dict:
-    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    if "pipeline" not in raw or "mode" not in raw.get("pipeline", {}):
+    config_path = Path(path).expanduser().resolve()
+    raw = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict) or "pipeline" not in raw or "mode" not in raw.get("pipeline", {}):
         raise ValueError("pipeline config must contain pipeline.mode")
     mode = raw["pipeline"]["mode"]
     if mode not in VALID_MODES:
@@ -135,6 +136,46 @@ def load_pipeline_config(path: Path | str) -> dict:
     raw["pipeline"].setdefault("stages", DEFAULT_STAGES[mode])
     raw.setdefault("params", {})
     raw["params"].setdefault("quality", {})
+
+    # Phase 4.3: an accepted camera-specific profile is loaded as an immutable
+    # threshold set. Relative paths are resolved beside this pipeline config.
+    quality = raw["params"]["quality"]
+    if not isinstance(quality, dict):
+        raise ValueError("params.quality must be a mapping")
+    profile_ref = quality.pop("calibration_profile", None)
+    expected_profile_id = quality.pop("camera_profile_id", None)
+    if profile_ref:
+        from .calibration import CalibrationError, load_calibration_profile
+        from .quality import DEFAULT_THRESHOLDS as _DEFAULT_QUALITY_THRESHOLDS
+
+        if not isinstance(profile_ref, str) or not profile_ref.strip():
+            raise ValueError("params.quality.calibration_profile must be a non-empty path string")
+        if not isinstance(expected_profile_id, str) or not expected_profile_id.strip():
+            raise ValueError(
+                "params.quality.camera_profile_id is required when using a calibration profile"
+            )
+        profile_path = Path(profile_ref).expanduser()
+        if not profile_path.is_absolute():
+            profile_path = config_path.parent / profile_path
+        try:
+            profile = load_calibration_profile(profile_path)
+        except CalibrationError as exc:
+            raise ValueError(f"invalid camera calibration profile: {exc}") from exc
+        if expected_profile_id and expected_profile_id != profile["camera_profile_id"]:
+            raise ValueError(
+                "configured camera_profile_id does not match calibration profile "
+                f"({expected_profile_id!r} != {profile['camera_profile_id']!r})"
+            )
+        inline_thresholds = set(quality) & set(_DEFAULT_QUALITY_THRESHOLDS)
+        if inline_thresholds:
+            raise ValueError(
+                "do not mix calibration_profile with inline quality thresholds: "
+                + ", ".join(sorted(inline_thresholds))
+            )
+        quality.update(profile["thresholds"])
+        quality["threshold_source"] = profile["threshold_source"]
+    elif expected_profile_id:
+        raise ValueError("camera_profile_id requires params.quality.calibration_profile")
     return raw
 
 
@@ -144,6 +185,14 @@ class ImagingPipeline:
     def __init__(self, config: dict | str | Path):
         if isinstance(config, (str, Path)):
             config = load_pipeline_config(config)
+        quality_config = config.get("params", {}).get("quality", {})
+        if isinstance(quality_config, dict) and (
+            quality_config.get("calibration_profile") or quality_config.get("camera_profile_id")
+        ):
+            raise ValueError(
+                "camera calibration profiles must be loaded from a YAML path via "
+                "load_pipeline_config(); raw dict configs cannot bypass profile validation"
+            )
         self.config = config
         self.mode = config["pipeline"]["mode"]
         self.stages: list[str] = list(config["pipeline"]["stages"])

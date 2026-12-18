@@ -25,6 +25,18 @@ Honesty rules (binding):
   chain is valid (Phase 4.1, D-016).
 """
 from . import errors
+from .calibration import (
+    CalibrationError,
+    calibrate_quality_thresholds,
+    load_calibration_profile,
+    load_reference_capture_manifest,
+)
+from .reference_validation import (
+    ReferenceValidationError,
+    box_iou,
+    match_boxes,
+    validate_imaging_reference_set,
+)
 from .coordinates import CoordinateTransform, component_coordinate_record
 from .enhance import OPS, apply_op, array_characteristics, crack_preservation, validate_ops
 from .errors import PipelineFailure
@@ -76,4 +88,7 @@ __all__ = [
     "ProcessingReport", "StageRecord", "timed_stage",
     "CoordinateTransform", "component_coordinate_record",
     "PipelineFailure", "errors",
+    "CalibrationError", "calibrate_quality_thresholds", "load_calibration_profile",
+    "load_reference_capture_manifest", "ReferenceValidationError",
+    "box_iou", "match_boxes", "validate_imaging_reference_set",
 ]
