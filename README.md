@@ -1,12 +1,14 @@
 # Wameed — وميض
 
+[![CI](https://github.com/abdelrahmanelharouny/Wameed/actions/workflows/ci.yml/badge.svg)](https://github.com/abdelrahmanelharouny/Wameed/actions/workflows/ci.yml)
+
 **Automated Real-Time Electroluminescence Solar Cell Diagnostics & Physics-Informed Power-Loss Estimation**
 
 > *See the invisible. Understand the electrical impact.*
 
 Wameed turns Electroluminescence (EL) images of photovoltaic cells/modules into traceable engineering diagnostics: image quality control → defect classification/detection/segmentation → geometric defect metrics → electrical connectivity analysis → **conditionally** calibrated power-loss estimation — with a hard rule that un-calibrated estimates are never presented as measured watts.
 
-**Current status: Phase 0–3 + Phase 4 + Phase 4.1 are implemented on `phase4.1-hardening`.** The latest recorded local verification (2026-12-05) was 200 passed / 0 failed / 7 explicit dataset-gated skips; this is historical evidence, not a fresh run. Pre-Phase-5 repairs are being reviewed on `phase4.2-preflight-fixes`; those changes have not yet been executed through the test suite. Hosted GitHub Actions CI is **not active** because the workflow file is not yet present in the repository. Model training starts at Phase 5 after the preflight blockers are closed.
+**Current status: Phase 0–3, Phase 4, and Phase 4.1 are implemented on `phase4.1-hardening`; Phase 4.2 preflight fixes are implemented on `phase4.2-preflight-fixes`.** GitHub Actions run [#18](https://github.com/abdelrahmanelharouny/Wameed/actions/runs/50362894287) passed on 2026-12-18: Ruff clean, **208 passed / 0 failed / 7 skipped** on each of Python 3.10 and 3.12. The seven skips are explicit real-data integration checks awaiting authorized local ELPV/SUPSI copies. The Phase 4.2 branch is not merged into `main`. Model training starts at Phase 5 after the remaining external acceptance dependencies are addressed.
 
 ## Repository map
 
@@ -46,7 +48,7 @@ scripts/
                     exp_structure_robustness (Phase 4.1 controlled detector envelope)
   benchmarks/       bench_imaging (P50/P95 latency + memory; no real-time claims)
 tests/              automated pytest suite (including dataset-gated integration tests)
-CI                  hosted GitHub Actions workflow pending; see Phase 4.1 execution report
+CI                  GitHub Actions: Ruff + pytest on Python 3.10/3.12; Phase 4.2 run #18 passed
 reports/            phase0-3 execution, foundation closeout, ELPV/SUPSI audit summaries,
                     phase4 acceptance, benchmarks, denoise-preservation experiment,
                     phase4.1 acceptance + execution reports
@@ -81,7 +83,8 @@ PY
 - **PVEL-AD** remains license-restricted (signed request form) despite a public Drive link; **CWRU OSF** currently lists no files; the cited **Jülich DOI is dead (404)**. All recorded in the registry; eligibility matrix in `docs/datasets/eligibility_policy.md`.
 - Sony IMX462 (NIR STARVIS) and Allied Vision Goldeye G-033 InGaAs (900–1700 nm) are the verified camera candidates; no purchase before the camera evaluation test (HW-015) and EE approval (G2).
 - **Phase 4 (2026-12-04):** quality gates + classical CV implemented; denoising experiment proves gaussian/median blur ERASE 1-px cracks while CLAHE/NLM/bilateral preserve them; warped-module geometry recovers the 2×3 grid exactly; metallization detector (top-hat + components + auto width split) finds busbars exactly on all synthetic modules; quality thresholds are documented placeholders pending camera calibration (D-012).
-- **Phase 4.1 (2026-12-05):** hardening & verification — enhancement outputs now propagate downstream (Phase 4 defect fixed, D-014); uint16 conversion follows an explicit fixed-range policy (observed-max normalization retired, D-015); four-frame coordinate system with honest original-coordinate claims (D-016); grid acceptance decomposed so a matching count cannot override invalid cell geometry (D-017); failure classification with explicit partial-result reporting (D-018); metric interpretation limits documented, no invented thresholds (D-019); independent homography validation on synthetic ground truth; CI + ruff added. Evidence: `reports/phase4.1_acceptance_report.md`.
+- **Phase 4.1 (2026-12-05):** hardening & verification — enhancement outputs propagate downstream (D-014); uint16 conversion uses an explicit fixed-range policy (D-015); four-frame coordinate tracking (D-016); decomposed grid acceptance (D-017); explicit failure and partial-result reporting (D-018); metric interpretation limits (D-019); independent homography validation on synthetic ground truth. Evidence: `reports/phase4.1_acceptance_report.md`.
+- **Phase 4.2 (2026-12-18):** pre-Phase-5 correctness fixes — group-leakage validation, full-module enhancement execution, per-cell partial-result honesty, grid and image-input validation, coordinate-transform validation, and stage-order/config guards. Hosted CI run #18 passed Ruff and 208 tests on Python 3.10 and 3.12 (7 licensed-data integration skips per version). Evidence: `reports/phase4.2_acceptance_report.md`.
 
 ## Ground rules (non-negotiable, from the master reference)
 
@@ -97,7 +100,7 @@ PY
 - Requirements: `docs/requirements/SRS.md`
 - Data: `docs/datasets/dataset_registry.yaml` + `docs/datasets/download_access.md`
 - Hardware: `docs/hardware/safety_assessment.md` (read before any hardware work)
-- Phase 4 + 4.1: `docs/imaging/pipeline_spec.md` (rev 1.1) + `reports/phase4_acceptance_report.md` + `reports/phase4.1_acceptance_report.md`
+- Phase 4 + 4.1 + 4.2: `docs/imaging/pipeline_spec.md` (rev 1.1) + phase acceptance and execution reports under `reports/`
 - Execution evidence: `reports/phase0-3_execution_report.md` + `reports/foundation_closeout_report.md`
 
 ## License
