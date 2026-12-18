@@ -59,6 +59,7 @@ def create_app(
             HTTPException, UploadFile, WebSocket, WebSocketDisconnect,
         )
         from fastapi.responses import FileResponse, JSONResponse, Response
+        from fastapi.staticfiles import StaticFiles
     except ImportError as exc:  # pragma: no cover - optional dependency
         raise ImportError("install the application extra: pip install -e '.[application]'") from exc
 
@@ -74,6 +75,13 @@ def create_app(
     )
     app.state.store = store
     app.state.service = service
+    dashboard_dir = Path(__file__).resolve().parents[3] / "web" / "dashboard"
+    if dashboard_dir.is_dir():
+        app.mount("/dashboard/assets", StaticFiles(directory=dashboard_dir), name="dashboard-assets")
+
+        @app.get("/dashboard", include_in_schema=False)
+        def dashboard():
+            return FileResponse(dashboard_dir / "index.html")
 
     def current_identity(authorization: str | None = Header(default=None)) -> dict:
         if not authorization or not authorization.startswith("Bearer "):
@@ -142,14 +150,25 @@ def create_app(
         )
         return {"inspection_id": inspection_id, "status": "RECEIVED"}
 
+    def _public_record(record: dict) -> dict:
+        result = dict(record)
+        result.pop("source_path", None)
+        def redact(value):
+            if isinstance(value, dict):
+                return {key: redact(item) for key, item in value.items()
+                        if key not in {"native_path", "local_path", "source_path"}}
+            if isinstance(value, list):
+                return [redact(item) for item in value]
+            return value
+        if result.get("report") is not None:
+            result["report"] = redact(result["report"])
+        return result
     @app.get("/api/v1/inspections/{inspection_id}")
     def get_inspection(
         inspection_id: str,
         identity: dict = Depends(require_role("viewer")),
     ):
-        record = store.get_inspection(inspection_id)
-        record.pop("source_path", None)
-        return record
+        return _public_record(store.get_inspection(inspection_id))
 
     @app.get("/api/v1/inspections/{inspection_id}/image")
     def get_source_image(
@@ -220,7 +239,7 @@ def create_app(
         record = store.get_inspection(inspection_id)
         if record["report"] is None:
             raise HTTPException(status_code=409, detail="inspection report is not available yet")
-        return record["report"]
+        return _public_record(record)["report"]
 
     @app.get("/api/v1/inspections/{inspection_id}/report.csv")
     def export_csv(
@@ -228,7 +247,7 @@ def create_app(
         identity: dict = Depends(require_role("viewer")),
     ):
         record = store.get_inspection(inspection_id)
-        report = record["report"]
+        report = _public_record(record)["report"]
         if report is None:
             raise HTTPException(status_code=409, detail="inspection report is not available yet")
         output = io.StringIO()
@@ -307,11 +326,16 @@ def create_app(
 
     @app.websocket("/ws/inspections/{inspection_id}")
     async def inspection_events(websocket: WebSocket, inspection_id: str):
-        authorization = websocket.headers.get("authorization", "")
-        candidate = authorization[7:].strip() if authorization.startswith("Bearer ") else ""
+        await websocket.accept()
+        try:
+            auth_payload = await asyncio.wait_for(websocket.receive_json(), timeout=5)
+        except (asyncio.TimeoutError, ValueError, WebSocketDisconnect):
+            await websocket.close(code=4401)
+            return
+        candidate = auth_payload.get("token", "") if isinstance(auth_payload, dict) else ""
         role = None
         for token, token_role in configured_tokens.items():
-            if secrets.compare_digest(candidate, token):
+            if isinstance(candidate, str) and secrets.compare_digest(candidate, token):
                 role = token_role
         if role is None or _ROLE_LEVEL[role] < _ROLE_LEVEL["viewer"]:
             await websocket.close(code=4401)
@@ -321,7 +345,6 @@ def create_app(
         except InspectionNotFound:
             await websocket.close(code=4404)
             return
-        await websocket.accept()
         sequence = 0
         try:
             for _ in range(1200):

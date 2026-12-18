@@ -5,7 +5,6 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
 from wameed.application.api import create_app
@@ -123,6 +122,10 @@ def test_service_rejects_unsafe_or_oversized_upload(tmp_path):
 
 
 def test_api_authentication_dashboard_upload_artifacts_and_exports(tmp_path):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+
     app = create_app(
         storage_dir=tmp_path / "data",
         config_root=REPO / "configs" / "imaging",
@@ -193,7 +196,7 @@ def test_api_authentication_dashboard_upload_artifacts_and_exports(tmp_path):
 
     audit_forbidden = client.get("/api/v1/audit/verify", headers=viewer_headers)
     audit_allowed = client.get(
-        "/api/v1/audit/verify", headers={"Authorization": f"Bearer " + ADMIN}
+        "/api/v1/audit/verify", headers={"Authorization": "Bearer " + ADMIN}
     )
     assert audit_forbidden.status_code == 403
     assert audit_allowed.status_code == 200

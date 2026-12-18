@@ -1,27 +1,8 @@
 # Wameed Application — Local Operations
 
-## Storage model
+## Start the local application
 
-The application uses one SQLite database and two file trees in the configured storage
-directory: `images/` for original source captures and `artifacts/` for attached overlays,
-masks and supporting evidence. Back up the database and both directories as one consistent
-unit. Keep the storage directory outside the source checkout and apply least-privilege
-filesystem permissions.
-
-## API authentication
-
-Tokens map to roles: `viewer`, `operator`, `admin`. Viewers may inspect reports and
-download evidence; operators may submit images and attach artifacts; admins additionally
-verify the audit chain. Tokens must be at least 16 characters and are compared in constant
-time. The app does not create accounts or persist token values.
-
-Set `WAMEED_API_TOKENS` to a JSON object of token-to-role values. Do not put real tokens
-in Git, issue comments, screenshots or application logs. Rotate a token by updating the
-secret source and restarting the service.
-
-## Start
-
-Install:
+In PowerShell:
 
 ```powershell
 pip install -e ".[imaging,application]"
@@ -29,14 +10,37 @@ $env:WAMEED_API_TOKENS = '{"viewer-token-replace-me":"viewer","operator-token-re
 python scripts/serve_application.py
 ```
 
-The service listens on localhost at port 8000. Set `WAMEED_STORAGE_DIR` and
-`WAMEED_CONFIG_ROOT` to explicit persistent paths when deploying. Run behind a TLS-
-terminating reverse proxy; do not expose the development server directly to the internet.
+Use new random secrets; the shown values are placeholders only. Do not commit credentials.
+The app listens on localhost port 8000. Use the browser dashboard at
+`http://127.0.0.1:8000/dashboard`. Set `WAMEED_STORAGE_DIR` and `WAMEED_CONFIG_ROOT`
+to explicit persistent storage and approved config paths when deploying.
 
-## Recovery and audit
+## Roles
 
-Before restoring, stop writers and take a consistent backup of the SQLite database and
-file tree. Restore all three together, then call `GET /api/v1/audit/verify` as an admin.
-A valid hash chain detects event changes/removals/reordering; it is not a digital signature
-and does not prevent a privileged database administrator from rewriting the entire chain.
-Retain an off-host signed backup or trusted immutable log for stronger tamper evidence.
+- `viewer`: view inspections, download source and report artifacts.
+- `operator`: viewer permissions plus image intake and evidence attachment.
+- `admin`: operator permissions plus audit-chain verification.
+
+Tokens are mapped to roles through `WAMEED_API_TOKENS` or the app factory. The application
+does not persist token values. Rotate them through the secret source and restart the service.
+
+## Storage and backup
+
+The configured storage root contains `wameed.sqlite3`, `images/` (original captures),
+and `artifacts/` (overlays, masks and evidence). Stop application writers before taking
+a consistent backup of the database and the complete file tree. Restore all parts together.
+Use restrictive filesystem permissions and keep the storage root outside the source checkout.
+
+## Audit
+
+Call `GET /api/v1/audit/verify` as an admin after restore or during an audit. A valid hash
+chain detects event changes/removals/reordering. It is not a digital signature and does not
+prevent a privileged database administrator from rewriting the entire chain. Retain an
+off-host signed backup or trusted immutable event copy for stronger tamper evidence.
+
+## Production boundary
+
+Run behind a TLS-terminating reverse proxy with a network allowlist and managed secrets.
+Do not expose the local development server directly to the public internet. Before field
+use, establish data retention and deletion policy, access review, incident handling,
+backup/restore acceptance, security assessment and a named operational owner.

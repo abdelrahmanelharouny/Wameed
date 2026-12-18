@@ -9,15 +9,15 @@ import os
 import uuid
 import warnings
 from pathlib import Path
+from typing import Any
 
 from PIL import Image
 import yaml
-from typing import Any
 
 from ..imaging import ImagingPipeline, load_image
+from .store import InspectionStore
 
 LOGGER = logging.getLogger(__name__)
-from .store import InspectionStore
 
 
 class InspectionService:
