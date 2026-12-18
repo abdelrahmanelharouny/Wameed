@@ -121,7 +121,10 @@ def validate_split_manifest(manifest: dict, samples: Iterable[Sample]) -> list[s
     sample_list = list(samples)
     ids = {s.sample_id for s in sample_list}
     sha_of: dict[str, str | None] = {s.sample_id: s.sha256 for s in sample_list}
-    group_assignment: dict[str, str] = manifest["group_assignment"]
+    group_assignment = manifest.get("group_assignment", {})
+    if not isinstance(group_assignment, dict):
+        errors.append("group_assignment must be a group_id -> split mapping")
+        group_assignment = {}
     sample_to_group = manifest.get("sample_to_group")
     if not isinstance(sample_to_group, dict):
         errors.append(
@@ -129,6 +132,17 @@ def validate_split_manifest(manifest: dict, samples: Iterable[Sample]) -> list[s
             "manifest is missing the sample_id -> group_id mapping"
         )
         sample_to_group = {}
+    else:
+        missing_group_map = ids - set(sample_to_group)
+        extra_group_map = set(sample_to_group) - ids
+        if missing_group_map:
+            errors.append(
+                f"sample_to_group is missing sample IDs: {sorted(missing_group_map)[:10]}"
+            )
+        if extra_group_map:
+            errors.append(
+                f"sample_to_group references unknown sample IDs: {sorted(extra_group_map)[:10]}"
+            )
 
     assigned: list[str] = []
     for split, split_ids in manifest["split_sample_ids"].items():
