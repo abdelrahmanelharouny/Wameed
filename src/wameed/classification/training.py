@@ -20,7 +20,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
 from .data import SEVERITY_LEVELS, load_elpv_experiment_data, load_grayscale_images
-from .metrics import calibrate_probabilities, evaluate_probabilities, fit_temperature, select_uncertainty_threshold
+from .metrics import calibrate_probabilities, evaluate_probabilities, fit_temperature, select_uncertainty_threshold, softmax
 
 EXPERIMENT_VERSION = "phase5.0.0"
 CLASS_NAMES = ["0.00", "0.33", "0.67", "1.00"]
@@ -433,7 +433,7 @@ def train_resnet18(
     model_dir = output_dir / "resnet18"
     model_dir.mkdir(parents=True, exist_ok=True)
     artifact = model_dir / "best_model.pt"
-    best_f1, best_epoch, best_state = -1.0, 0, None
+    best_f1, best_ordinal_mae, best_epoch, best_state = -1.0, float("inf"), 0, None
     epochs_without_improvement = 0
     history: list[dict[str, float]] = []
     started = time.perf_counter()
@@ -452,14 +452,28 @@ def train_resnet18(
         val_logits = _torch_logits(model, images["val"], device)
         val_pred = val_logits.argmax(axis=1)
         val_f1 = float(f1_score(labels["val"], val_pred, average="macro", zero_division=0))
-        history.append({"epoch": float(epoch), "train_loss": running_loss / max(seen, 1), "validation_macro_f1": val_f1})
-        if val_f1 > best_f1 + 1e-6:
-            best_f1, best_epoch = val_f1, epoch
+        val_probabilities = softmax(val_logits)
+        severity_levels = np.asarray(SEVERITY_LEVELS, dtype=np.float64)
+        val_expected_severity = val_probabilities @ severity_levels
+        val_actual_severity = severity_levels[labels["val"]]
+        val_ordinal_mae = float(np.mean(np.abs(val_actual_severity - val_expected_severity)))
+        history.append({
+            "epoch": float(epoch), "train_loss": running_loss / max(seen, 1),
+            "validation_macro_f1": val_f1,
+            "validation_ordinal_severity_mae": val_ordinal_mae,
+        })
+        improved = (
+            val_f1 > best_f1 + 1e-6
+            or (abs(val_f1 - best_f1) <= 1e-6 and val_ordinal_mae < best_ordinal_mae - 1e-6)
+        )
+        if improved:
+            best_f1, best_ordinal_mae, best_epoch = val_f1, val_ordinal_mae, epoch
             best_state = {key: value.detach().cpu().clone() for key, value in model.state_dict().items()}
             torch.save({
                 "state_dict": best_state, "architecture": "ResNet18", "in_channels": 1,
                 "num_classes": 4, "image_size": training_config["image_size"],
                 "seed": seed, "best_epoch": best_epoch, "validation_macro_f1": best_f1,
+                "validation_ordinal_severity_mae": best_ordinal_mae,
             }, artifact)
             epochs_without_improvement = 0
         else:
@@ -475,7 +489,9 @@ def train_resnet18(
     latency = _measure_resnet_latency(model, images["test"][0], device)
     _json_write(model_dir / "training_history.json", {
         "history": history, "best_epoch": best_epoch,
-        "best_validation_macro_f1": best_f1, "epochs_completed": len(history),
+        "best_validation_macro_f1": best_f1,
+        "best_validation_ordinal_severity_mae": best_ordinal_mae,
+        "epochs_completed": len(history),
         "training_seconds": training_seconds,
     })
     result = _evaluate_and_save(
@@ -485,8 +501,13 @@ def train_resnet18(
         min_coverage=min_coverage, model_artifact=artifact,
         provenance=provenance, training_config=training_config, inference_latency=latency,
     )
-    result.update({"best_epoch": best_epoch, "epochs_completed": len(history),
-                   "training_seconds": training_seconds, "device": device})
+    result.update({
+        "best_epoch": best_epoch,
+        "best_validation_ordinal_severity_mae": best_ordinal_mae,
+        "epochs_completed": len(history),
+        "training_seconds": training_seconds,
+        "device": device,
+    })
     return result
 
 
