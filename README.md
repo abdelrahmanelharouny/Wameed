@@ -1,4 +1,4 @@
-# Wameed — وميض
+ The runner atomically journals each step, streams logs, enforces a configurable timeout, isolates audit/split artifacts per run, and records compact code/input provenance. Failed runs are preserved; automatic resume is disabled because partial checkpoints are not assumed safe.# Wameed — وميض
 
 [![CI](https://github.com/abdelrahmanelharouny/Wameed/actions/workflows/ci.yml/badge.svg)](https://github.com/abdelrahmanelharouny/Wameed/actions/workflows/ci.yml)
 
@@ -184,7 +184,7 @@ The required local dataset locations are fixed in configs/datasets/local_layout.
 
     python scripts/preflight_datasets.py
     python scripts/run_wameed_all.py --preflight-only
-    python scripts/run_wameed_all.py --device auto
+    python scripts/run_wameed_all.py --device auto --step-timeout-seconds 43200
 
 The full-run command validates all required local datasets before training. It then runs ELPV audit/splits and Phase 5 classification + acceptance, MSPS Phase 6 detection and Phase 7 segmentation, Phase 8 geometry summaries, and Phase 11 file-based imaging runtime. Phase 4.3 camera-reference processing and Phase 9/10 evidence analysis run when their separate optional manifests are present. Logs and a run manifest are stored under model_artifacts/full_runs/<run-id>/. No dataset files or trained weights are committed.
 

@@ -194,3 +194,15 @@ OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical 
 - Phase 10 adds protocol-/instrument-specific non-negative power-loss calibration, specimen-disjoint holdout and feature-domain checks. A minimum of eight independent specimens and full-rank features are software entry gates; SUPSI two-cell data is descriptive only. External-site validation is not claimed.
 - Phase 11 adds a generic GenICam/Harvester adapter, durable capture persistence, bounded backpressure, lifecycle-safe shutdown, capture reconnect retries, processing retries and a gated HIL test. The live-camera CLI is available, but HIL and throughput acceptance require the actual camera, vendor CTI producer and calibrated capture setup.
 - These phases do not authorize Phase 12 until local reviewed annotations, reference calibration and electrical measurements are placed and relevant real-data acceptance runs are recorded. Camera HIL evidence remains hardware-specific.
+
+
+---
+
+## 20. Durable full-run journaling and output isolation (2026-12-19)
+
+- Each child step is atomically journaled as RUNNING before launch and as COMPLETE, FAILED or INTERRUPTED after exit. Optional skipped steps are persisted immediately.
+- Child stdout/stderr stream directly to the step log; the runner does not accumulate unbounded subprocess output in memory. Each child step has a configurable wall-clock timeout (default 12 hours).
+- ELPV/SUPSI audit reports and ELPV split manifests are stored under the unique run directory. Phase 5 consumes the split and audit manifests generated in that same run; the consolidated runner does not overwrite shared data/manifests or reports paths.
+- The run manifest records source-control revision/dirty state, Python/platform/package versions, hashes for compact configuration and annotation manifests, preflight results, command arguments, step timings/return codes/log paths, and an artifact inventory. Files up to 64 MiB are SHA-256 hashed; larger outputs retain size/path without an expensive digest.
+- Forced termination may leave the current step marked RUNNING. Automatic resume is intentionally unsupported because partial model/checkpoint outputs are not safe to reuse without phase-specific validation. Start a new unique run directory after inspecting the prior journal.
+- Raw dataset contents are not re-hashed as a second full scan by the runner; preflight remains responsible for adapter-level counts, pairing and declared integrity checks. The journal alone does not constitute model or scientific acceptance.
