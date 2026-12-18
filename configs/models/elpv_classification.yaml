@@ -33,7 +33,8 @@ models:
     estimator: StandardScaler + RBF-SVC
     kernel: rbf
     class_weight: balanced
-    probability: true
+    decision_function: one-vs-rest
+    calibration: validation-only-temperature-scaling
     C: 10.0
     gamma: scale
   resnet18:
