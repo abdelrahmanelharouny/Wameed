@@ -213,9 +213,11 @@ The assembler rejects missing sample IDs, specimen mismatches, cross-cell masks,
 
 The one-shot runner performs this assembly automatically when phase10_feature_review.json is present. The older power_loss_calibration.json remains supported as a legacy direct-feature input; it bypasses the Phase 8/9 join and should only be used when its feature provenance has been independently verified.
 
-### Phase 10 paired power-loss calibration input
+### Legacy direct-feature Phase 10 input
 
-power_loss_calibration.json uses schema wameed.power-loss-calibration-input.v1 and contains a samples array. Every row represents a reference/damaged pair from the same physical specimen and same condition. Required fields:
+power_loss_calibration.json remains supported as a legacy input that already contains manually prepared features. It bypasses the automatic Phase 8/9 evidence join above. The preferred route is phase10_feature_review.json plus sample-linked measurement_pairs.json.
+
+The legacy power_loss_calibration.json uses schema wameed.power-loss-calibration-input.v1 and contains a samples array. Every row represents a reference/damaged pair from the same physical specimen and same condition. Required fields:
 
 - specimen_id, measurement_id
 - reference_power_w, observed_power_w

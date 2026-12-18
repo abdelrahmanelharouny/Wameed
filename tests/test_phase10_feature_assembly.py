@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict
 
 import numpy as np
 import pytest
@@ -193,9 +192,20 @@ def test_phase8_9_and_electrical_evidence_assemble_into_phase10_features(tmp_pat
         "disconnected_finger_fraction",
         "busbar_discontinuity_count",
     }
+    geometry = json.loads(paths["geometry"].read_text(encoding="utf-8"))
+    expected_area_fraction = (
+        geometry["results"][0]["metrics"]["defect_area_mm2_planar"] / 144.0
+    )
     assert sample["features"]["defect_area_fraction"] == pytest.approx(
-        sample["evidence"]["target_cell_id"] == "R01C01"
-        and sample["features"]["defect_area_fraction"]
+        expected_area_fraction
+    )
+    review = json.loads(paths["review"].read_text(encoding="utf-8"))
+    first_review = review["samples"][0]
+    assert sample["features"]["interrupted_finger_fraction"] == pytest.approx(
+        first_review["interrupted_finger_count"] / first_review["expected_finger_count"]
+    )
+    assert sample["features"]["disconnected_finger_fraction"] == pytest.approx(
+        first_review["disconnected_finger_count"] / first_review["expected_finger_count"]
     )
     assert sample["evidence"]["topology"]["electrical_state"] == "NOT_MEASURED"
     assert sample["evidence"]["topology"]["c06_asserted"] is False

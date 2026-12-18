@@ -237,6 +237,40 @@ def check_dataset_readiness(
                     "feature review requires linked electrical, topology, calibration and "
                     f"cell-grid inputs; missing: {missing_sources}"
                 )
+            review_ids = {
+                row["sample_id"]: row["specimen_id"]
+                for row in json.loads(feature_review_manifest.read_text(encoding="utf-8"))["samples"]
+            }
+            topology_payload = json.loads(
+                (root.parent / "annotations" / "topology" / "manifest.json").read_text(encoding="utf-8")
+            )
+            topology_ids = {
+                row.get("sample_id") for row in topology_payload.get("samples", [])
+                if isinstance(row, dict)
+            }
+            electrical_payload = json.loads(
+                (electrical_root / "measurement_pairs.json").read_text(encoding="utf-8")
+            )
+            electrical_pairs = electrical_payload.get("pairs")
+            if electrical_payload.get("schema_version") != "wameed.electrical-measurement-pairs.v1" or not isinstance(electrical_pairs, list) or not electrical_pairs:
+                raise ValueError("measurement_pairs.json has no valid non-empty pairs list")
+            for pair in electrical_pairs:
+                sample_id = pair.get("sample_id")
+                if not isinstance(sample_id, str) or sample_id not in review_ids:
+                    raise ValueError(
+                        f"electrical pair {pair.get('pair_id')} has no matching reviewed sample_id"
+                    )
+                if sample_id not in topology_ids:
+                    raise ValueError(
+                        f"Phase 9 topology manifest is missing sample_id {sample_id}"
+                    )
+                reference_specimen = pair.get("reference", {}).get("specimen_id")
+                observed_specimen = pair.get("observed", {}).get("specimen_id")
+                expected_specimen = review_ids[sample_id]
+                if reference_specimen != expected_specimen or observed_specimen != expected_specimen:
+                    raise ValueError(
+                        f"electrical pair specimen_id does not match reviewed sample {sample_id}"
+                    )
             feature_review_ready = True
             entries.append(_entry(
                 "phase10_visual_feature_review", feature_review_manifest, "READY",
