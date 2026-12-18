@@ -179,6 +179,14 @@ class ImagingPipeline:
     def __init__(self, config: dict | str | Path):
         if isinstance(config, (str, Path)):
             config = load_pipeline_config(config)
+        quality_config = config.get("params", {}).get("quality", {})
+        if isinstance(quality_config, dict) and (
+            quality_config.get("calibration_profile") or quality_config.get("camera_profile_id")
+        ):
+            raise ValueError(
+                "camera calibration profiles must be loaded from a YAML path via "
+                "load_pipeline_config(); raw dict configs cannot bypass profile validation"
+            )
         self.config = config
         self.mode = config["pipeline"]["mode"]
         self.stages: list[str] = list(config["pipeline"]["stages"])

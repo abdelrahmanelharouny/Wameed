@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -101,8 +102,10 @@ def load_reference_validation_manifest(manifest_path: str | Path) -> dict[str, A
             raise ReferenceValidationError(f"{sample_id}: capture_group_id is required")
         image_path = _safe_image_path(root, sample.get("image_path"), sample_id)
         expected_hash = sample.get("sha256")
-        if not isinstance(expected_hash, str) or len(expected_hash) != 64:
-            raise ReferenceValidationError(f"{sample_id}: sha256 must be a SHA-256 digest")
+        if not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash):
+            raise ReferenceValidationError(
+                f"{sample_id}: sha256 must be a lowercase SHA-256 digest"
+            )
         actual_hash = _sha256(image_path)
         if actual_hash != expected_hash:
             raise ReferenceValidationError(f"{sample_id}: SHA-256 mismatch")

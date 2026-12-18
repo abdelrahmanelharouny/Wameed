@@ -84,11 +84,13 @@ def load_reference_capture_manifest(
         raise CalibrationError(
             f"schema_version must be {REFERENCE_SCHEMA_VERSION!r}"
         )
-    if payload.get("evidence_class") != "real_camera_reference":
+    evidence_class = payload.get("evidence_class")
+    if evidence_class not in {"real_camera_reference", "synthetic_test_fixture"}:
         raise CalibrationError(
-            "quality calibration requires evidence_class='real_camera_reference'; "
-            "synthetic or public-dataset images are not camera-calibration evidence"
+            "evidence_class must be real_camera_reference or synthetic_test_fixture"
         )
+    if evidence_class == "synthetic_test_fixture" and payload.get("test_only") is not True:
+        raise CalibrationError("synthetic_test_fixture manifests must declare test_only=true")
     for field in ("reference_set_id", "capture_protocol_version"):
         if not isinstance(payload.get(field), str) or not payload[field].strip():
             raise CalibrationError(f"manifest field {field!r} must be a non-empty string")
@@ -165,7 +167,9 @@ def load_reference_capture_manifest(
             if actual_hash != expected_hash:
                 raise CalibrationError(f"SHA-256 mismatch for sample {sample_id}")
         tags = sample.get("issue_tags")
-        if not isinstance(tags, list) or any(tag not in ALLOWED_ISSUE_TAGS for tag in tags):
+        if not isinstance(tags, list) or any(
+            not isinstance(tag, str) or tag not in ALLOWED_ISSUE_TAGS for tag in tags
+        ):
             raise CalibrationError(
                 f"samples[{index}].issue_tags must contain only {sorted(ALLOWED_ISSUE_TAGS)}"
             )
@@ -192,8 +196,25 @@ def load_reference_capture_manifest(
             + ", ".join(sorted(overlap))
         )
     for split in groups_by_split:
-        if not any(sample["split"] == split for sample in validated_samples):
+        partition = [sample for sample in validated_samples if sample["split"] == split]
+        if not partition:
             raise CalibrationError(f"reference set has no {split} samples")
+        # Every fitted issue needs positive and negative evidence across
+        # multiple capture groups, not just many correlated frames.
+        for _, label_name, threshold_key, _ in THRESHOLD_SPECS:
+            positive_groups = {
+                sample["capture_group_id"] for sample in partition
+                if _issue_label({"issue_tags": set(sample["issue_tags"])}, label_name)
+            }
+            negative_groups = {
+                sample["capture_group_id"] for sample in partition
+                if not _issue_label({"issue_tags": set(sample["issue_tags"])}, label_name)
+            }
+            if len(positive_groups) < 2 or len(negative_groups) < 2:
+                raise CalibrationError(
+                    f"{threshold_key}: {split} positive and negative labels must each span "
+                    "at least two capture groups"
+                )
     return {
         "manifest": payload,
         "manifest_path": path,
@@ -403,11 +424,17 @@ def calibrate_quality_thresholds(
     threshold_source = (
         f"camera_calibration:{profile_id}:manifest_sha256:{loaded['manifest_sha256'][:16]}"
     )
+    evidence_class = manifest["evidence_class"]
+    if evidence_class != "real_camera_reference":
+        acceptance_reasons.append(
+            "synthetic test fixtures can exercise calibration code but cannot authorize a camera profile"
+        )
     accepted = not acceptance_reasons
     return {
         "schema_version": CALIBRATION_SCHEMA_VERSION,
         "status": "accepted" if accepted else "rejected",
         "accepted": accepted,
+        "evidence_class": evidence_class,
         "profile_id": profile_id,
         "camera_profile_id": profile_id,
         "reference_set_id": manifest["reference_set_id"],
@@ -457,6 +484,8 @@ def load_calibration_profile(profile_path: str | Path) -> dict[str, Any]:
         raise CalibrationError(f"cannot read calibration profile {path}: {exc}") from exc
     if profile.get("schema_version") != CALIBRATION_SCHEMA_VERSION:
         raise CalibrationError(f"unsupported calibration profile schema in {path}")
+    if profile.get("evidence_class") != "real_camera_reference":
+        raise CalibrationError("synthetic or non-camera evidence cannot authorize a production profile")
     if profile.get("accepted") is not True or profile.get("status") != "accepted":
         raise CalibrationError("calibration profile has not passed its held-out acceptance gates")
     if not isinstance(profile.get("camera_profile_id"), str) or not profile["camera_profile_id"]:

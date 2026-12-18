@@ -47,10 +47,12 @@ def run_benchmark(repeats: int = 7, sizes: tuple[int, ...] = (300, 600, 1200)) -
             "case": f"cell_{size}px",
             "synthetic": True,
             "quality": _timed(
-                lambda: {
-                    "status": assess_quality(image).status,
-                    "threshold_source": assess_quality(image).threshold_source,
-                },
+                lambda: (
+                    lambda result: {
+                        "status": result.status,
+                        "threshold_source": result.threshold_source,
+                    }
+                )(assess_quality(image)),
                 repeats,
             ),
             "metallization": _timed(
