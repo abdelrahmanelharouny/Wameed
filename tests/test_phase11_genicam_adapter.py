@@ -211,7 +211,6 @@ def test_genicam_adapter_fails_closed_when_serial_is_not_found(tmp_path, monkeyp
     assert adapter.is_connected() is False
 
 
-
 def test_genicam_adapter_cleans_up_acquirer_when_start_fails(tmp_path, monkeypatch):
     cti = tmp_path / "vendor.cti"
     cti.write_bytes(b"fake-cti")

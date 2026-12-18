@@ -163,7 +163,6 @@ def test_multiclass_metrics_reject_invalid_prediction_contracts(prediction, targ
         )
 
 
-
 @pytest.mark.parametrize("iscrowd", [1, 2, -1, "1", True])
 def test_coco_dataset_rejects_unsupported_crowd_annotations(tmp_path, iscrowd):
     root, annotations = _make_coco(tmp_path, "crowd", ["cell-a", "cell-b", "cell-c"])
