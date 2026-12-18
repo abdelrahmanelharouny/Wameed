@@ -115,3 +115,13 @@ def test_legacy_grouped_manifest_without_sample_map_is_not_certified():
 
     errors = validate_split_manifest(manifest, samples)
     assert any("cannot be independently verified" in error for error in errors)
+
+
+
+def test_validator_rejects_incomplete_sample_to_group_mapping():
+    samples = mk_samples(["modA", "modA", "modB", "modB"])
+    manifest = group_split(samples, group_key="module_id", seed=7)
+    manifest["sample_to_group"].pop("s001")
+
+    errors = validate_split_manifest(manifest, samples)
+    assert any("sample_to_group is missing sample IDs" in error for error in errors)
