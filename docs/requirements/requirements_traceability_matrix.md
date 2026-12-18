@@ -46,6 +46,6 @@ Phase 4.1 acceptance criteria (P41-001..020) traced to artifacts and executable 
 | P41-015 JSON serialization reliability | sanitizer + strict writes | NaN/inf/numpy hostile-payload tests |
 | P41-016 new tests cover fixes | 8 new/extended test files | 73 new tests (200 total) |
 | P41-017 regression suite executed | full run 2026-12-05 | 200 passed / 0 failed / 7 dataset-gated skips |
-| P41-018 CI implemented | `.github/workflows/ci.yml` | ruff clean locally; workflow committed (first run pending push) |
+| P41-018 CI implemented | `.github/workflows/ci.yml` | **BLOCKED** — workflow file is not present in the branch; local ruff/pytest evidence is not a hosted CI run |
 | P41-019 docs reflect implementation | spec rev 1.1, D-014..D-019, README | this matrix + reports |
 | P41-020 acceptance + execution reports | `reports/phase4.1_*.md` | committed on `phase4.1-hardening` |
