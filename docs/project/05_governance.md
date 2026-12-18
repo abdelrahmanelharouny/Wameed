@@ -181,3 +181,16 @@ OD-01 camera model/sensor tech · OD-02 hardware target · OD-03 first physical 
 - It validates 84 sets, two physical specimens, complete EL/BW/HDR triplets, numeric measured-power fields and a source CSV SHA-256.
 - No predictive model is fitted and no random sample-level train/test split is created. The report is explicitly protocol-specific and non-generalizable.
 - The local ELPV per-image split manifest is ignored by Git and remains on the developer's machine.
+
+
+---
+
+## 19. Phase 6–11 engineering completion gates (2026-12-18)
+
+- Phase 6 retains the MSPS one-class detector and adds a separate reviewed-COCO multi-class detector. Subtype labels are never inferred from MSPS binary masks. Small/medium/large recall is reported alongside per-class AP; specimen-group leakage is blocked. Empirical acceptance remains conditional on reviewed subtype annotations and a real training run.
+- Phase 7 adds a scratch-initialized, project-specific SegFormer-style model and a same-split U-Net comparison. The official MSPS test is not used for checkpoint or threshold selection. This does not establish new-module generalization because public MSPS specimen-group identifiers are unavailable.
+- Phase 8 adds planar homography calibration, independent check-point acceptance, calibration artifact integrity, physical mask metrics and module cell-grid assignment. It applies only to masks in the calibrated camera/plane/resolution; visual defect area is not called electrically inactive area.
+- Phase 9 adds an explicit graph of observed finger segments and busbar regions with visible paths/disconnections. Graph edges represent image-mask contact only; electrical state remains NOT_MEASURED and C06 remains unasserted until independent electrical evidence exists.
+- Phase 10 adds protocol-/instrument-specific non-negative power-loss calibration, specimen-disjoint holdout and feature-domain checks. A minimum of eight independent specimens and full-rank features are software entry gates; SUPSI two-cell data is descriptive only. External-site validation is not claimed.
+- Phase 11 adds a generic GenICam/Harvester adapter, durable capture persistence, bounded backpressure, lifecycle-safe shutdown, capture reconnect retries, processing retries and a gated HIL test. The live-camera CLI is available, but HIL and throughput acceptance require the actual camera, vendor CTI producer and calibrated capture setup.
+- These phases do not authorize Phase 12 until local reviewed annotations, reference calibration and electrical measurements are placed and relevant real-data acceptance runs are recorded. Camera HIL evidence remains hardware-specific.

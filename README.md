@@ -8,7 +8,7 @@
 
 Wameed turns Electroluminescence (EL) images of photovoltaic cells/modules into traceable engineering diagnostics: image quality control → defect classification/detection/segmentation → geometric defect metrics → electrical connectivity analysis → **conditionally** calibrated power-loss estimation — with a hard rule that un-calibrated estimates are never presented as measured watts.
 
-**Current status (2026-12-18):** `main` is the single source of truth. PR #4 consolidated Phase 4.1–4.3 and Phase 5.0 software into `main`. Phase 5.1 adds an evidence validator, but scientific acceptance still requires authorized local ELPV training and domain review. Phase 6 adds a one-class MSPS defect-region detector; Phase 7 adds a U-Net binary-mask segmentation baseline using the same MSPS source; real-data training is pending the local MSPS archive. The consolidated main commit passed hosted CI: [run #63](https://github.com/abdelrahmanelharouny/Wameed/actions/runs/50377679739).
+**Current status (2026-12-18):** `main` remains the stable baseline. Phase 6–11 engineering completion work is maintained separately until its CI and review gates pass. This work adds reviewed multi-class COCO detection, U-Net/SegFormer comparison, traceable planar calibration, an explicit conductor graph, specimen-disjoint power-loss calibration, and a GenICam capture path. No real-data model metrics or camera HIL results are claimed until local annotations, calibration targets and hardware are supplied and tested.
 
 ## Repository map
 
@@ -35,9 +35,12 @@ src/wameed/
   annotations/      ontology + label-mapping engine
   classification/   Phase 5: ELPV ordinal data preflight, HOG+SVM, grayscale ResNet-18,
                     validation-only calibration, uncertainty, error analysis, Model Cards
-  detection/        Phase 6: MSPS binary-mask adapter, component-to-box conversion,
-                    Faster R-CNN ResNet-50 FPN, one-class AP50/AP50:95 evaluation
-  hardware/         CameraAdapter + MockCamera + FileImageSource (mock-first strategy)
+  detection/        Phase 6: MSPS one-class baseline + reviewed COCO multi-class detector,
+                    specimen-group split, per-class AP and small-object recall
+  segmentation/     Phase 7: U-Net + project-specific SegFormerTiny, same-split comparison
+  geometry/         Phase 8: calibrated planar mm geometry, check-point gate and cell-grid mapping
+  electrical/       Phase 9 image-topology graph + Phase 10 paired measured-power calibration
+  hardware/         CameraAdapter + MockCamera + FileImageSource + optional GenICam/Harvester adapter
   imaging/          Phase 4 + 4.1: Stage-0 validation + intensity/bit-depth policy (D-015),
                     quality gates (FR-004, documented interpretation limits D-019),
                     enhancement/denoise ops (source-preserving + crack-preservation metric),
@@ -184,3 +187,31 @@ The required local dataset locations are fixed in configs/datasets/local_layout.
     python scripts/run_wameed_all.py --device auto
 
 The full-run command validates all required local datasets before training. It then runs ELPV audit/splits and Phase 5 classification + acceptance, MSPS Phase 6 detection and Phase 7 segmentation, Phase 8 geometry summaries, and Phase 11 file-based imaging runtime. Phase 4.3 camera-reference processing and Phase 9/10 evidence analysis run when their separate optional manifests are present. Logs and a run manifest are stored under model_artifacts/full_runs/<run-id>/. No dataset files or trained weights are committed.
+
+
+## Phase 6–11 engineering workflows
+
+The implementation and data contracts are documented in docs/phases/phase6_11_implementation_and_acceptance.md. These additions are intentionally data-last: software paths and schema gates can be tested synthetically before local datasets and reviewed evidence are placed.
+
+    # Reviewed subtype annotations are separate from MSPS binary masks.
+    pip install -e ".[imaging,detection,dev]"
+    python scripts/preflight_datasets.py --require-detection-annotations
+    python scripts/train_phase6_multiclass_coco.py --help
+
+    # Same-split U-Net versus the project's SegFormer-style model.
+    pip install -e ".[imaging,segmentation,dev]"
+    python scripts/compare_phase7_models.py --device auto
+
+    # Traceable physical calibration and Phase 8 mask measurements.
+    python scripts/calibrate_phase8.py data/local/phase8/calibration_control_points.json
+    python scripts/measure_phase8_masks.py --help
+
+    # Phase 9 graph evidence and Phase 10 measured-power model.
+    python scripts/run_phase9_10_evidence.py --help
+    python scripts/calibrate_phase10_power_model.py data/annotations/electrical/power_loss_calibration.json
+
+    # Live camera: configure the vendor CTI file and camera serial.
+    pip install -e ".[genicam,imaging]"
+    python scripts/run_genicam_capture.py --captures 10
+
+The full-run runner calls the MSPS baselines, Phase 7 comparison and configured evidence steps. Fine-grained Phase 6 labels, Phase 8 fiducials, Phase 9 reviewed metallization masks and Phase 10 paired electrical measurements are optional local inputs. Invalid supplied evidence blocks preflight rather than silently being treated as usable. GenICam HIL is a hardware-host action, separate from synthetic CI.

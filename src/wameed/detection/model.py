@@ -1,4 +1,4 @@
-"""Scratch-initialized Faster R-CNN for tiny binary MSPS defect regions."""
+"""Scratch-initialized Faster R-CNN with small-object-oriented anchors."""
 from __future__ import annotations
 
 
@@ -8,9 +8,13 @@ def build_faster_rcnn(
     min_size: int = 640,
     max_size: int = 960,
 ):
-    """Build a one-class Faster R-CNN without downloaded pretrained weights."""
-    if num_classes != 2:
-        raise ValueError("Phase 6 baseline has exactly one foreground class plus background")
+    """Build Faster R-CNN without downloading weights.
+
+    num_classes includes background. Pass two for the legacy binary baseline or
+    (number of foreground categories + one) for reviewed multi-class labels.
+    """
+    if num_classes < 2:
+        raise ValueError("num_classes must include background and at least one foreground class")
     if min_size < 64 or max_size < min_size:
         raise ValueError("invalid Faster R-CNN resize bounds")
     try:

@@ -12,8 +12,10 @@ from .camera import (
     CaptureFrame,
     FileImageSource,
     FrameMetadata,
+    GenICamCameraAdapter,
     MockCamera,
     SourceExhausted,
+    UnsupportedPixelFormat,
 )
 
 __all__ = [
@@ -23,7 +25,9 @@ __all__ = [
     "CameraState",
     "CaptureFrame",
     "FrameMetadata",
+    "GenICamCameraAdapter",
     "MockCamera",
     "FileImageSource",
     "SourceExhausted",
+    "UnsupportedPixelFormat",
 ]

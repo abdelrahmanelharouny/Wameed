@@ -144,7 +144,7 @@ jobs:
       - name: Install Wameed detection dependencies
         run: pip install -e ".[imaging,dev,detection]"
       - name: Run Phase 6 synthetic detection contract tests
-        run: pytest -q tests/test_phase6_detection.py
+        run: pytest -q tests/test_phase6_detection.py tests/test_phase6_multiclass.py
 
   
   segmentation-smoke:
@@ -162,4 +162,4 @@ jobs:
       - name: Install Wameed segmentation dependencies
         run: pip install -e ".[imaging,dev,segmentation]"
       - name: Run Phase 7 synthetic segmentation contract tests
-        run: pytest -q tests/test_phase7_segmentation.py
+        run: pytest -q tests/test_phase7_segmentation.py tests/test_phase7_segformer.py

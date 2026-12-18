@@ -1,11 +1,19 @@
 """Dataset-last local readiness checks for the consolidated Wameed run."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from .loaders.elpv import ELPVDatasetAdapter
 from .loaders.supsi import SUPSIDatasetAdapter
 from ..segmentation.msps import MSPSMaskDataset
+from ..detection.coco import COCOBBoxDataset, PHASE6_CLASSES, split_by_specimen_group
+from ..electrical.power_model import validate_power_loss_calibration_input
+from ..electrical.evidence import (
+    validate_electrical_manifest,
+    validate_topology_manifest,
+)
+from ..geometry.calibration import CellGrid, fit_planar_calibration
 
 
 def _entry(dataset_id: str, path: Path, status: str, detail: str, **extra) -> dict:
@@ -24,6 +32,8 @@ def check_dataset_readiness(
     require_camera_reference: bool = False,
     require_topology_annotations: bool = False,
     require_electrical_pairs: bool = False,
+    require_detection_annotations: bool = False,
+    require_power_loss_calibration: bool = False,
 ) -> dict:
     """Inspect expected local data layouts without downloading or modifying files.
 
@@ -136,6 +146,146 @@ def check_dataset_readiness(
             expected_layout="supsi/PV_EL_HDR_BW_Test_DB/data/ELPV_DATA_SMALL.CSV and images/{EL,BW,HDR}",
         ))
 
+
+    detection_root = root.parent / "annotations" / "detection"
+    detection_train_images = detection_root / "train" / "images"
+    detection_train_json = detection_root / "train" / "instances.json"
+    detection_test_images = detection_root / "test" / "images"
+    detection_test_json = detection_root / "test" / "instances.json"
+    if detection_train_json.is_file() and detection_test_json.is_file():
+        try:
+            detection_train = COCOBBoxDataset(
+                detection_train_images, detection_train_json,
+                required_classes=PHASE6_CLASSES,
+            )
+            detection_test = COCOBBoxDataset(
+                detection_test_images, detection_test_json,
+                required_classes=PHASE6_CLASSES,
+            )
+            if detection_train.class_names != detection_test.class_names:
+                raise ValueError("training and held-out COCO class taxonomies differ")
+            _, _, train_groups, validation_groups = split_by_specimen_group(
+                detection_train, seed=42, validation_fraction=0.20
+            )
+            test_groups = set(detection_test.specimen_groups)
+            overlap = (set(train_groups) | set(validation_groups)) & test_groups
+            if overlap:
+                raise ValueError(
+                    f"specimen groups leak between train/validation and held-out test: {sorted(overlap)}"
+                )
+            missing_test = [
+                name for name, count in detection_test.category_counts.items() if count == 0
+            ]
+            if missing_test:
+                raise ValueError(
+                    f"held-out test annotations are missing classes: {missing_test}"
+                )
+            entries.append(_entry(
+                "phase6_multiclass_annotations", detection_root, "READY",
+                "reviewed COCO annotations and specimen-disjoint train/validation/test groups validated",
+                required=require_detection_annotations,
+                classes=list(detection_train.class_names),
+                train_images=len(detection_train),
+                held_out_test_images=len(detection_test),
+                train_validation_specimen_groups=len(set(train_groups) | set(validation_groups)),
+                test_specimen_groups=len(test_groups),
+            ))
+        except Exception as exc:
+            entries.append(_entry(
+                "phase6_multiclass_annotations", detection_root, "INVALID",
+                str(exc), required=require_detection_annotations,
+            ))
+    else:
+        entries.append(_entry(
+            "phase6_multiclass_annotations", detection_root,
+            "MISSING_OR_INVALID" if require_detection_annotations else "NOT_CONFIGURED",
+            "expected reviewed COCO files under train/instances.json and test/instances.json",
+            required=require_detection_annotations,
+        ))
+
+    power_manifest = root.parent / "annotations" / "electrical" / "power_loss_calibration.json"
+    if power_manifest.is_file():
+        try:
+            power_readiness = validate_power_loss_calibration_input(power_manifest)
+            entries.append(_entry(
+                "phase10_power_loss_calibration", power_manifest, "READY",
+                "paired measured-power input passed specimen/protocol/calibration validation",
+                required=require_power_loss_calibration,
+                sample_count=power_readiness["sample_count"],
+                independent_specimen_count=power_readiness["independent_specimen_count"],
+                protocol_id=power_readiness["protocol_id"],
+                instrument_calibration_id=power_readiness["instrument_calibration_id"],
+            ))
+        except Exception as exc:
+            entries.append(_entry(
+                "phase10_power_loss_calibration", power_manifest, "INVALID",
+                str(exc), required=require_power_loss_calibration,
+            ))
+    else:
+        entries.append(_entry(
+            "phase10_power_loss_calibration", power_manifest,
+            "MISSING_OR_INVALID" if require_power_loss_calibration else "NOT_CONFIGURED",
+            "optional calibrated-model input not supplied; requires paired measurements from at least eight independent physical specimens",
+            required=require_power_loss_calibration,
+        ))
+
+
+    calibration_root = root.parent / "local" / "phase8"
+    calibration_input = calibration_root / "calibration_control_points.json"
+    cell_grid_path = calibration_root / "cell_grid.json"
+    if calibration_input.is_file():
+        try:
+            calibration_payload = json.loads(
+                calibration_input.read_text(encoding="utf-8")
+            )
+            calibration = fit_planar_calibration(
+                calibration_payload["pixel_points"],
+                calibration_payload["physical_points_mm"],
+                check_pixel_points=calibration_payload["check_pixel_points"],
+                check_physical_points_mm=calibration_payload["check_physical_points_mm"],
+                image_shape_hw=calibration_payload["image_shape_hw"],
+                source_image_sha256=calibration_payload["source_image_sha256"],
+                reference_description=calibration_payload["reference_description"],
+                coordinate_frame=calibration_payload.get(
+                    "coordinate_frame", "module_plane_mm"
+                ),
+                max_rms_error_mm=float(
+                    calibration_payload.get("max_rms_error_mm", 0.50)
+                ),
+                max_check_error_mm=float(
+                    calibration_payload.get("max_check_error_mm", 0.75)
+                ),
+                target_uncertainty_mm=float(
+                    calibration_payload.get("target_uncertainty_mm", 0.0)
+                ),
+                distortion_correction_id=calibration_payload.get(
+                    "distortion_correction_id"
+                ),
+            )
+            grid = None
+            if cell_grid_path.is_file():
+                grid = CellGrid(
+                    **json.loads(cell_grid_path.read_text(encoding="utf-8"))
+                )
+            entries.append(_entry(
+                "phase8_planar_calibration", calibration_root, "READY",
+                "fit fiducials and independent check fiducials passed calibration tolerances",
+                calibration_id=calibration["calibration_id"],
+                fit_rms_error_mm=calibration["quality"]["fit_rms_reprojection_error_mm"],
+                independent_check_rms_error_mm=calibration["quality"]["independent_check_rms_error_mm"],
+                cell_grid_configured=grid is not None,
+            ))
+        except Exception as exc:
+            entries.append(_entry(
+                "phase8_planar_calibration", calibration_root, "INVALID",
+                str(exc),
+            ))
+    else:
+        entries.append(_entry(
+            "phase8_planar_calibration", calibration_root, "NOT_CONFIGURED",
+            "optional physical calibration requires measured fit and independent check fiducials",
+        ))
+
     optional_specs = (
         (
             "camera_reference",
@@ -162,11 +312,34 @@ def check_dataset_readiness(
     for dataset_id, folder, required_files, required, description in optional_specs:
         missing = [name for name in required_files if not (folder / name).is_file()]
         if not missing:
-            entries.append(_entry(
-                dataset_id, folder, "READY",
-                f"{description} present",
-                manifest_files=list(required_files),
-            ))
+            try:
+                validation_details = {}
+                if dataset_id == "topology_annotations":
+                    topology_report = validate_topology_manifest(folder / "manifest.json")
+                    validation_details = {
+                        "reviewed_samples": topology_report["sample_count"],
+                        "graph_analysis_performed": True,
+                    }
+                elif dataset_id == "electrical_measurement_pairs":
+                    electrical_report = validate_electrical_manifest(
+                        folder / "measurement_pairs.json"
+                    )
+                    validation_details = {
+                        "comparable_measurement_pairs": electrical_report["pair_count"],
+                        "measured_comparison_performed": True,
+                    }
+                entries.append(_entry(
+                    dataset_id, folder, "READY",
+                    f"{description} present and schema/evidence validated",
+                    manifest_files=list(required_files),
+                    **validation_details,
+                ))
+            except Exception as exc:
+                entries.append(_entry(
+                    dataset_id, folder, "INVALID",
+                    f"{description} failed validation: {exc}",
+                    manifest_files=list(required_files),
+                ))
         elif required:
             entries.append(_entry(
                 dataset_id, folder, "MISSING_OR_INVALID",
@@ -187,10 +360,13 @@ def check_dataset_readiness(
     ]
     blockers.extend(
         item for item in entries
-        if item.get("required") is True and item["status"] != "READY"
+        if item not in blockers and (
+            item["status"] in {"INVALID", "MISSING_OR_INVALID"}
+            or (item.get("required") is True and item["status"] != "READY")
+        )
     )
     return {
-        "schema_version": "wameed.local-dataset-readiness.v1",
+        "schema_version": "wameed.local-dataset-readiness.v2",
         "data_root": str(root),
         "status": "READY" if not blockers else "BLOCKED",
         "ready_for_training": not blockers,
@@ -211,6 +387,14 @@ def check_dataset_readiness(
             "msps_semantics": "one-class binary defect region for detection and segmentation",
             "supsi_semantics": (
                 "two physical cells with repeated states; protocol-specific proof-of-concept only"
+            ),
+            "phase6_multiclass": (
+                "requires independently reviewed COCO boxes and stable specimen_group IDs; "
+                "MSPS binary masks are not used to invent defect subtypes"
+            ),
+            "phase10_power_loss": (
+                "requires paired measured power, one protocol, one instrument calibration, "
+                "and at least eight independent physical specimens"
             ),
             "pvel_ad": "excluded until written access and licence clearance",
             "ucf_and_benchmarkelimages": "excluded until licence and schema audit",

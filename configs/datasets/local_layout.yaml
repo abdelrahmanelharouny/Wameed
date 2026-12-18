@@ -53,3 +53,27 @@ excluded_until_approval:
   pvel_ad: written_access_and_licence_clearance_required
   ucf_el_defect: licence_and_schema_review_required
   benchmarkelimages: dated_version_and_licence_review_required
+
+  phase6_reviewed_detection_annotations:
+    path: data/annotations/detection
+    required_for_full_run: false
+    layout:
+      train_images: train/images
+      train_annotations: train/instances.json
+      test_images: test/images
+      test_annotations: test/instances.json
+    consumers: [phase6_multiclass_detection]
+    semantics: human_reviewed_coco_with_specimen_group_and_four_required_classes
+  phase8_planar_calibration:
+    path: data/local/phase8
+    required_for_full_run: false
+    files: [calibration_control_points.json, cell_grid.json]
+    consumers: [phase8_calibrated_geometry]
+    semantics: measured_fit_fiducials_plus_independent_check_fiducials
+  phase10_power_loss_calibration:
+    path: data/annotations/electrical/power_loss_calibration.json
+    required_for_full_run: false
+    consumers: [phase10_protocol_specific_power_loss_model]
+    minimum_independent_specimens: 8
+    require_single_protocol: true
+    require_single_instrument_calibration: true

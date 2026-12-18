@@ -42,6 +42,14 @@ segmentation = [
     "numpy>=1.24",
     "torch>=2.2,<3",
 ]
+power = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+]
+genicam = [
+    "harvesters>=1.4,<2",
+    "numpy>=1.24",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
