@@ -18,6 +18,12 @@ on:
 permissions:
   contents: read
 
+# Keep only the latest push for this branch running while changes are being
+# iterated; the final accepted commit still receives the full matrix.
+concurrency:
+  group: wameed-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     name: lint (ruff)
