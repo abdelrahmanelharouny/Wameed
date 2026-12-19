@@ -55,7 +55,8 @@ def _ready(root: Path) -> dict:
             "license_file_sha256": license_hash,
             "third_party_notices": "THIRD_PARTY_NOTICES.md",
             "third_party_notices_sha256": notices_hash,
-            "legal_review_evidence_sha256": H
+            "legal_review_evidence_path": "legal-review.md",
+            "legal_review_evidence_sha256": legal_review_hash
         },
         "dependency_lock": {
             "path": "requirements/production.lock",
@@ -63,9 +64,11 @@ def _ready(root: Path) -> dict:
         },
         "security": {
             "review_approved": True,
-            "review_evidence_sha256": H,
+            "review_evidence_path": "security-review.md",
+            "review_evidence_sha256": security_review_hash,
             "dependency_vulnerability_scan": "PASS",
-            "dependency_scan_sha256": H,
+            "dependency_scan_report_path": "dependency-scan.json",
+            "dependency_scan_sha256": dependency_scan_hash,
             "threat_model_reviewed": True,
             "threat_model_path": "threat.md",
             "threat_model_sha256": threat_hash
@@ -77,8 +80,10 @@ def _ready(root: Path) -> dict:
         "container": {
             "image_digest": "sha256:" + "c" * 64,
             "signature_verified": True,
-            "signature_evidence_sha256": H,
-            "build_provenance_sha256": H
+            "signature_evidence_path": "signature-verification.json",
+            "signature_evidence_sha256": signature_hash,
+            "build_provenance_path": "build-provenance.json",
+            "build_provenance_sha256": provenance_hash
         },
         "model_cards": [{
             "id": "model-1",
@@ -98,13 +103,17 @@ def _ready(root: Path) -> dict:
         }],
         "edge_acceptance": {
             "status": "PASS",
-            "profile_sha256": H,
-            "benchmark_sha256": H,
-            "parity_report_sha256": H
+            "profile_path": "edge-profile.yaml",
+            "profile_sha256": edge_profile_hash,
+            "benchmark_path": "edge-benchmark.json",
+            "benchmark_sha256": edge_benchmark_hash,
+            "parity_report_path": "edge-parity.json",
+            "parity_report_sha256": edge_parity_hash
         },
         "field_pilot": {
             "status": "PASS",
-            "final_report_sha256": H
+            "final_report_path": "pilot-report.pdf",
+            "final_report_sha256": pilot_report_hash
         },
         "deployment": {
             "tls_termination_verified": True,
@@ -117,11 +126,17 @@ def _ready(root: Path) -> dict:
             "operational_owner_role": "operations-lead",
             "hosting_environment": "approved-host",
             "retention_policy_id": "RET-01",
-            "backup_restore_evidence_sha256": H,
-            "health_check_evidence_sha256": H
+            "backup_restore_evidence_path": "backup-restore.md",
+            "backup_restore_evidence_sha256": backup_hash,
+            "health_check_evidence_path": "health-check.md",
+            "health_check_evidence_sha256": health_hash
         },
         "sign_offs": {
-            role: {"approved": True, "evidence_sha256": H}
+            role: {
+                "approved": True,
+                "evidence_path": f"{role}-signoff.md",
+                "evidence_sha256": signoff_hashes[role],
+            }
             for role in ("technical_owner", "security_owner", "operations_owner")
         }
     }
@@ -204,3 +219,12 @@ def test_non_finite_manifest_values_do_not_crash_the_gate(tmp_path):
     result = evaluate_release_readiness(payload, tmp_path)
     assert result["status"] == "BLOCKED"
     assert any("JSON-compatible finite values" in item for item in result["blockers"])
+
+
+def test_all_evidence_references_are_verified_against_file_bytes(tmp_path):
+    payload = _ready(tmp_path)
+    (tmp_path / "edge-benchmark.json").write_text("changed after acceptance\\n", encoding="utf-8")
+    result = evaluate_release_readiness(payload, tmp_path)
+    assert result["status"] == "BLOCKED"
+    assert any("target-device benchmark report SHA-256 mismatch" in item
+               for item in result["blockers"])
