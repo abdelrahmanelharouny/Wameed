@@ -112,7 +112,7 @@ def validate_field_pilot_gate(payload: dict) -> dict:
 
     edge = payload.get("edge_acceptance")
     if not isinstance(edge, dict) or edge.get("status") != "PASS":
-        blockers.append("target-device Phase 12 acceptance must be PASS")
+        blockers.append("edge acceptance: target-device Phase 12 acceptance must be PASS")
     else:
         if edge.get("target_device_tested") is not True:
             blockers.append("edge acceptance must identify a completed target-device test")
