@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+from wameed.release.gates import evaluate_release_readiness
+
+ROOT = Path(__file__).resolve().parents[1]
+H = "a" * 64
+
+
+def _write(root: Path, name: str, content: str) -> str:
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _ready(root: Path) -> dict:
+    license_hash = _write(root, "LICENSE", "Selected license\n")
+    notices_hash = _write(root, "notices.md", "Reviewed notices\n")
+    lock_hash = _write(
+        root, "requirements/production.lock",
+        "pillow==10.0.0\n--hash=sha256:" + "1" * 64 +
+        "\npyyaml==6.0\n--hash=sha256:" + "2" * 64 + "\n",
+    )
+    threat_hash = _write(root, "threat.md", "Reviewed threat model\n")
+    sbom_hash = _write(root, "sbom.json",
+                       json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.5"}))
+    model_hash = _write(root, "model.md", "Approved model card\n")
+    dataset_hash = _write(root, "dataset.md", "Approved dataset card\n")
+    return {
+        "schema_version": "wameed.release-gate.v1",
+        "release": {"version": "1.0.0", "git_commit": "b" * 40, "build_date": "2027-03-01"},
+        "licensing": {
+            "project_spdx_id": "Apache-2.0", "legal_review_approved": True,
+            "license_file": "LICENSE", "license_file_sha256": license_hash,
+            "third_party_notices": "notices.md", "third_party_notices_sha256": notices_hash,
+            "legal_review_evidence_sha256": H,
+        },
+        "dependency_lock": {"path": "requirements/production.lock", "sha256": lock_hash},
+        "security": {
+            "review_approved": True, "review_evidence_sha256": H,
+            "dependency_vulnerability_scan": "PASS", "dependency_scan_sha256": H,
+            "threat_model_reviewed": True, "threat_model_path": "threat.md",
+            "threat_model_sha256": threat_hash,
+        },
+        "sbom": {"path": "sbom.json", "sha256": sbom_hash},
+        "container": {
+            "image_digest": "sha256:" + "c" * 64, "signature_verified": True,
+            "signature_evidence_sha256": H, "build_provenance_sha256": H,
+        },
+        "model_cards": [{
+            "id": "model-1", "status": "APPROVED", "path": "model.md",
+            "sha256": model_hash, "reviewer_role": "independent-reviewer",
+            "limitations_disclosed": True,
+        }],
+        "dataset_cards": [{
+            "id": "dataset-1", "status": "APPROVED", "path": "dataset.md",
+            "sha256": dataset_hash, "reviewer_role": "data-steward",
+            "limitations_disclosed": True,
+        }],
+        "edge_acceptance": {
+            "status": "PASS", "profile_sha256": H,
+            "benchmark_sha256": H, "parity_report_sha256": H,
+        },
+        "field_pilot": {"status": "PASS", "final_report_sha256": H},
+        "deployment": {
+            "tls_termination_verified": True, "secrets_managed_externally": True,
+            "role_access_reviewed": True, "backup_restore_tested": True,
+            "health_check_passed": True, "incident_response_ready": True,
+            "data_retention_approved": True, "operational_owner_role": "operations-lead",
+            "hosting_environment": "approved-host", "retention_policy_id": "RET-01",
+            "backup_restore_evidence_sha256": H, "health_check_evidence_sha256": H,
+        },
+        "sign_offs": {
+            role: {"approved": True, "evidence_sha256": H}
+            for role in ("technical_owner", "security_owner", "operations_owner")
+        },
+    }
+
+
+def test_checked_in_release_template_is_blocked():
+    payload = json.loads(
+        (ROOT / "configs/release/release_gate.template.json").read_text(encoding="utf-8")
+    )
+    result = evaluate_release_readiness(payload, ROOT)
+    assert result["status"] == "BLOCKED"
+    assert any("project license must be selected" in item for item in result["blockers"])
+    assert any("production dependency lock" in item for item in result["blockers"])
+    assert any("target-device acceptance" in item for item in result["blockers"])
+    assert any("field-pilot" in item for item in result["blockers"])
+
+
+def test_complete_synthetic_release_evidence_passes(tmp_path):
+    result = evaluate_release_readiness(_ready(tmp_path), tmp_path)
+    assert result["status"] == "READY_FOR_RELEASE"
+    assert result["blockers"] == []
+    assert len(result["manifest_sha256"]) == 64
+
+
+def test_release_gate_rejects_unpinned_or_unhashed_dependencies(tmp_path):
+    payload = _ready(tmp_path)
+    lock = tmp_path / "requirements/production.lock"
+    lock.write_text("pillow>=10.0\npyyaml==6.0\n", encoding="utf-8")
+    payload["dependency_lock"]["sha256"] = hashlib.sha256(lock.read_bytes()).hexdigest()
+    result = evaluate_release_readiness(payload, tmp_path)
+    assert any("non-exact" in item for item in result["blockers"])
+    assert any("no SHA-256 hash" in item for item in result["blockers"])
+
+
+def test_release_gate_detects_tampered_card_and_path_traversal(tmp_path):
+    payload = _ready(tmp_path)
+    (tmp_path / "model.md").write_text("tampered\n", encoding="utf-8")
+    result = evaluate_release_readiness(payload, tmp_path)
+    assert any("SHA-256 mismatch" in item for item in result["blockers"])
+    payload["model_cards"][0]["path"] = "../../outside.md"
+    payload["model_cards"][0]["sha256"] = H
+    result = evaluate_release_readiness(payload, tmp_path)
+    assert any("repository-relative file" in item for item in result["blockers"])
+
+
+def test_sbom_must_be_valid_cyclonedx_or_spdx(tmp_path):
+    payload = _ready(tmp_path)
+    path = tmp_path / "sbom.json"
+    path.write_text('{"components":[]}', encoding="utf-8")
+    payload["sbom"]["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    result = evaluate_release_readiness(payload, tmp_path)
+    assert any("CycloneDX or SPDX" in item for item in result["blockers"])
