@@ -227,7 +227,7 @@ The inference package provides checksummed model manifests, PyTorch-to-ONNX expo
 
 Target-device acceptance is still **BLOCKED**. Supply the exact edge device, accepted checkpoint, representative calibration/validation data, execution provider, camera/input profile and pre-registered latency, memory, throughput and thermal budgets before collecting a target benchmark. Do not treat a synthetic benchmark or workstation timing as edge acceptance.
 
-See [Phase 12 acceptance notes](docs/phases/phase12_inference_optimization.md) and [the Phase 16 release gate](docs/phases/phase16_production_release.md).
+See [Phase 12 acceptance notes](docs/phases/phase12_inference_optimization_edge_deployment.md) and [the Phase 16 release gate](docs/phases/phase16_production_release.md).
 
 ### Phase 13 — Application, dashboard and reporting
 
