@@ -8,7 +8,7 @@
 
 Wameed turns Electroluminescence (EL) images of photovoltaic cells/modules into traceable engineering diagnostics: image quality control → defect classification/detection/segmentation → geometric defect metrics → electrical connectivity analysis → **conditionally** calibrated power-loss estimation — with a hard rule that un-calibrated estimates are never presented as measured watts.
 
-**Current status (2026-12-18):** `main` remains the stable baseline. Phase 6–11 engineering completion work is maintained separately until its CI and review gates pass. This work adds reviewed multi-class COCO detection, U-Net/SegFormer comparison, traceable planar calibration, an explicit conductor graph, specimen-disjoint power-loss calibration, and a GenICam capture path. No real-data model metrics or camera HIL results are claimed until local annotations, calibration targets and hardware are supplied and tested.
+**Current status (2026-12-19):** `main` includes Phases 0–15, including the Phase 12 inference foundation, Phase 13 application/dashboard, Phase 14 validation tooling and Phase 15 pilot-readiness gate. Phase 16 release controls are under review in PR #13. Hardware acceptance, empirical field validation and production release remain evidence-gated; no real-device metrics or field-pilot outcomes are claimed.
 
 ## Repository map
 
@@ -264,6 +264,7 @@ The release gate checks exact candidate identity, SPDX license/legal review, fil
     python scripts/check_release_readiness.py \
       --manifest configs/release/release_gate.template.json \
       --repo-root . \
+      --expected-commit "$(git rev-parse HEAD)" \\
       --output reports/release_readiness.json
 
 The checked-in template is intentionally **BLOCKED**. Before a production build, create and review `requirements/production.lock` from the complete production and build dependency set, with exact versions and SHA-256 hashes. The Dockerfile requires an immutable, verified Python base-image digest:
