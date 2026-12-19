@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import shlex
+import subprocess
 from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -236,7 +237,12 @@ def _require_approved_section(
         )
 
 
-def evaluate_release_readiness(payload: dict, repo_root: str | Path) -> dict:
+def evaluate_release_readiness(
+    payload: dict,
+    repo_root: str | Path,
+    *,
+    expected_commit: str | None = None,
+) -> dict:
     """Evaluate whether the supplied release evidence is complete and untampered.
 
     READY_FOR_RELEASE means the declared evidence package is internally complete. It is
@@ -265,10 +271,32 @@ def evaluate_release_readiness(payload: dict, repo_root: str | Path) -> dict:
     version = release.get("version")
     if not isinstance(version, str) or not _SEMVER_RE.fullmatch(version):
         blockers.append("release.version must be a semantic version")
-    if not isinstance(release.get("git_commit"), str) or not _GIT_COMMIT_RE.fullmatch(
-        release.get("git_commit", "")
-    ):
+    manifest_commit = release.get("git_commit")
+    if not isinstance(manifest_commit, str) or not _GIT_COMMIT_RE.fullmatch(manifest_commit):
         blockers.append("release.git_commit must be a full 40- or 64-character commit SHA")
+    else:
+        candidate_commit = expected_commit
+        if candidate_commit is None and (root / ".git").exists():
+            try:
+                candidate_commit = subprocess.run(
+                    ["git", "rev-parse", "HEAD"],
+                    cwd=root,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                ).stdout.strip()
+            except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                blockers.append("repository HEAD could not be verified; supply --expected-commit")
+        elif candidate_commit is None:
+            blockers.append("repository metadata is unavailable; supply --expected-commit")
+        if candidate_commit is not None:
+            if not isinstance(candidate_commit, str) or not _GIT_COMMIT_RE.fullmatch(
+                candidate_commit
+            ):
+                blockers.append("expected source commit must be a full 40- or 64-character SHA")
+            elif manifest_commit.lower() != candidate_commit.lower():
+                blockers.append("release.git_commit does not match the expected source commit")
     if _parse_iso_date(release.get("build_date")) is None:
         blockers.append("release.build_date must be an ISO date")
 
