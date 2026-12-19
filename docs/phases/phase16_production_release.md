@@ -32,7 +32,7 @@ python scripts/check_release_readiness.py \
   --output reports/release_readiness.json
 ```
 
-The command returns exit code 0 only for `READY_FOR_RELEASE`; it returns 2 for a blocked candidate. The CI-only `--report-only` option prints and writes the result without converting a blocked status into a command failure. Do not use that option in a release-promotion pipeline.
+The command verifies that `release.git_commit` matches the supplied expected SHA, `GITHUB_SHA`, or the local Git `HEAD`. Supply `--expected-commit` explicitly when validating a source archive without `.git` metadata. It returns exit code 0 only for `READY_FOR_RELEASE`; it returns 2 for a blocked candidate. The CI-only `--report-only` option prints and writes the result without converting a blocked status into a command failure. Do not use that option in a release-promotion pipeline.
 
 Every evidence path must be a regular file beneath the repository root, not a symlink or a path outside the repository. The supplied SHA-256 must match the bytes currently on disk.
 
