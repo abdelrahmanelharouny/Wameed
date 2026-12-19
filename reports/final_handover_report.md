@@ -3,14 +3,13 @@
 **Status date:** 2026-12-19  
 **Repository:** https://github.com/abdelrahmanelharouny/Wameed  
 **Default branch:** `main`  
-**Latest mainline merge at handover:** Phase 15, commit `eee64cde976c8702c62ef601f2f5c3c7a40a41cb`  
-**Phase 16 development branch:** `phase16-production-release-final`
+**Latest mainline merge at handover:** Phase 16 release controls, commit `55b4d4c39c2a6054098f2d14ea62c0477f4dfc7f`
 
 ---
 
 ## 1. Executive status
 
-Wameed is an engineering system for EL-image inspection and evidence-backed PV defect analysis. Work across Phases 0–15 is integrated into `main`. Phase 16 release-readiness tooling is being implemented on a branch and must pass its dedicated CI and review before merge.
+Wameed is an engineering system for EL-image inspection and evidence-backed PV defect analysis. Work across Phases 0–15 is integrated into `main`. Phase 16 release-readiness tooling has been merged through PR #13 after all 11 CI jobs passed.
 
 **Important distinction:** implementation completeness is not scientific, hardware, safety or production acceptance. The repository intentionally does not invent model metrics, target-device performance, field-pilot results, approvals or licensing decisions.
 
@@ -29,7 +28,7 @@ Wameed is an engineering system for EL-image inspection and evidence-backed PV d
 | 13 | Authenticated inspection API, persistence, artifacts, audit, dashboard and exports | Application smoke tests passed; production hosting review still required |
 | 14 | End-to-end validation metrics, OOD and deterministic fault injection | Validation tooling merged; empirical acceptance requires real representative evidence |
 | 15 | Field-pilot readiness, safety/evidence validator and report protocol | Readiness software merged; actual field pilot NOT RUN |
-| 16 | Release evidence validator, packaging and operational handover controls | Tooling developed on feature branch; release BLOCKED pending external evidence and CI/review |
+| 16 | Release evidence validator, packaging and operational handover controls | Tooling merged via PR #13; all CI jobs passed; release BLOCKED pending external evidence |
 
 ## 2. Mainline integration record
 
@@ -43,7 +42,7 @@ The recent mainline PR sequence is:
 
 PR #12 initially exposed a failing assertion caused by inconsistent blocker wording in the pilot-gate validator. The validator message was aligned with the test contract, the subsequent workflow completed successfully across the configured CI jobs, and the PR was squash-merged on 2026-12-19. Its merge commit is `eee64cde976c8702c62ef601f2f5c3c7a40a41cb`.
 
-The earlier `phase16-production-release` branch was only a partial scaffold: it added a CI job and tests that imported release-gate files which did not yet exist. Phase 16 is therefore being completed from the current mainline rather than treating that stale test-only branch as a finished implementation.
+The earlier `phase16-production-release` branch was only a partial scaffold: it added a CI job and tests that imported release-gate files which did not yet exist. Phase 16 was therefore completed from the current mainline rather than treating that stale test-only branch as a finished implementation. The resulting release controls are now merged in PR #13.
 
 ## 3. Phase 12 — Edge inference
 
@@ -89,7 +88,7 @@ The validator checks completeness and hashes; it is not a safety certificate or 
 
 ## 7. Phase 16 — Production release and handover
 
-The Phase 16 branch adds:
+The merged Phase 16 implementation adds:
 - Fail-closed release manifest validator with SHA-256 verification, path confinement and symlink rejection.
 - Semantic-version, source commit and build-date checks.
 - SPDX license and legal review evidence requirements.
@@ -126,7 +125,7 @@ These are release gates, not defects that can be closed by changing test fixture
 
 ## 9. Final handover decision
 
-- **Software engineering status:** Phases 0–15 integrated; Phase 16 release-control implementation is in progress on its dedicated branch.
+- **Software engineering status:** Phases 0–16 software deliverables integrated into `main`; PR #13 passed all 11 CI jobs and was merged.
 - **Scientific/empirical status:** external dataset, model, camera, power-measurement and edge-device acceptance remains evidence-dependent.
 - **Field safety status:** field pilot NOT RUN; no site authorization is implied.
 - **Release status:** NOT RELEASED. Do not publish a production certification or performance claim until every external blocker is resolved and the exact release manifest passes review.
