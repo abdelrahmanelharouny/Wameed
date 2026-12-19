@@ -105,6 +105,23 @@ def _verify_file_hash(
     return path
 
 
+def _verify_digest_evidence(
+    root: Path,
+    section: Any,
+    path_field: str,
+    digest_field: str,
+    label: str,
+    blockers: list[str],
+) -> Path | None:
+    """Verify a manifest's evidence-file path and digest as one indivisible claim."""
+    if not isinstance(section, dict):
+        blockers.append(f"{label} evidence section is missing")
+        return None
+    return _verify_file_hash(
+        root, section.get(path_field), section.get(digest_field), label, blockers,
+    )
+
+
 def _validate_hashed_lock(path: Path | None, blockers: list[str]) -> None:
     if path is None:
         return
@@ -205,17 +222,18 @@ def _validate_sbom(path: Path | None, blockers: list[str]) -> None:
 
 
 def _require_approved_section(
+    root: Path,
     payload: Any,
     section_name: str,
-    required_digests: tuple[str, ...],
+    required_evidence: tuple[tuple[str, str, str], ...],
     blockers: list[str],
 ) -> None:
-    section = payload if isinstance(payload, dict) else {}
     if not isinstance(payload, dict) or payload.get("status") != "PASS":
         blockers.append(f"{section_name} acceptance must be PASS")
-    for field in required_digests:
-        if not _is_sha256(section.get(field)):
-            blockers.append(f"{section_name} requires {field} SHA-256 evidence")
+    for path_field, digest_field, label in required_evidence:
+        _verify_digest_evidence(
+            root, payload, path_field, digest_field, f"{section_name} {label}", blockers,
+        )
 
 
 def evaluate_release_readiness(payload: dict, repo_root: str | Path) -> dict:
@@ -275,8 +293,10 @@ def evaluate_release_readiness(payload: dict, repo_root: str | Path) -> dict:
         root, licensing.get("third_party_notices"),
         licensing.get("third_party_notices_sha256"), "third-party notices", blockers,
     )
-    if not _is_sha256(licensing.get("legal_review_evidence_sha256")):
-        blockers.append("legal review evidence SHA-256 is required")
+    _verify_digest_evidence(
+        root, licensing, "legal_review_evidence_path", "legal_review_evidence_sha256",
+        "legal review evidence", blockers,
+    )
 
     lock = payload.get("dependency_lock")
     if not isinstance(lock, dict):
@@ -293,12 +313,16 @@ def evaluate_release_readiness(payload: dict, repo_root: str | Path) -> dict:
         security = {}
     if security.get("review_approved") is not True:
         blockers.append("security review must be approved")
-    if not _is_sha256(security.get("review_evidence_sha256")):
-        blockers.append("security review evidence SHA-256 is required")
+    _verify_digest_evidence(
+        root, security, "review_evidence_path", "review_evidence_sha256",
+        "security review evidence", blockers,
+    )
     if security.get("dependency_vulnerability_scan") != "PASS":
         blockers.append("dependency vulnerability scan must be PASS")
-    if not _is_sha256(security.get("dependency_scan_sha256")):
-        blockers.append("dependency scan evidence SHA-256 is required")
+    _verify_digest_evidence(
+        root, security, "dependency_scan_report_path", "dependency_scan_sha256",
+        "dependency vulnerability scan report", blockers,
+    )
     if security.get("threat_model_reviewed") is not True:
         blockers.append("threat model must be reviewed")
     _verify_file_hash(
@@ -323,10 +347,14 @@ def evaluate_release_readiness(payload: dict, repo_root: str | Path) -> dict:
         blockers.append("container image must be identified by an immutable sha256 digest")
     if container.get("signature_verified") is not True:
         blockers.append("container signature must be independently verified")
-    if not _is_sha256(container.get("signature_evidence_sha256")):
-        blockers.append("container signature evidence SHA-256 is required")
-    if not _is_sha256(container.get("build_provenance_sha256")):
-        blockers.append("container build provenance SHA-256 is required")
+    _verify_digest_evidence(
+        root, container, "signature_evidence_path", "signature_evidence_sha256",
+        "container signature evidence", blockers,
+    )
+    _verify_digest_evidence(
+        root, container, "build_provenance_path", "build_provenance_sha256",
+        "container build provenance", blockers,
+    )
 
     for collection_name, status_label in (
         ("model_cards", "model card"),
@@ -361,12 +389,19 @@ def evaluate_release_readiness(payload: dict, repo_root: str | Path) -> dict:
 
     edge = payload.get("edge_acceptance")
     _require_approved_section(
-        edge, "target-device",
-        ("profile_sha256", "benchmark_sha256", "parity_report_sha256"), blockers,
+        root, edge, "target-device",
+        (
+            ("profile_path", "profile_sha256", "profile"),
+            ("benchmark_path", "benchmark_sha256", "benchmark report"),
+            ("parity_report_path", "parity_report_sha256", "numerical-parity report"),
+        ),
+        blockers,
     )
     pilot = payload.get("field_pilot")
     _require_approved_section(
-        pilot, "field-pilot", ("final_report_sha256",), blockers,
+        root, pilot, "field-pilot",
+        (("final_report_path", "final_report_sha256", "final report"),),
+        blockers,
     )
 
     deployment = payload.get("deployment")
@@ -387,9 +422,14 @@ def evaluate_release_readiness(payload: dict, repo_root: str | Path) -> dict:
     for field in ("operational_owner_role", "hosting_environment", "retention_policy_id"):
         if not _nonempty(deployment.get(field)):
             blockers.append(f"deployment.{field} must be supplied")
-    for field in ("backup_restore_evidence_sha256", "health_check_evidence_sha256"):
-        if not _is_sha256(deployment.get(field)):
-            blockers.append(f"deployment.{field} SHA-256 evidence is required")
+    _verify_digest_evidence(
+        root, deployment, "backup_restore_evidence_path", "backup_restore_evidence_sha256",
+        "deployment backup/restore evidence", blockers,
+    )
+    _verify_digest_evidence(
+        root, deployment, "health_check_evidence_path", "health_check_evidence_sha256",
+        "deployment health-check evidence", blockers,
+    )
 
     sign_offs = payload.get("sign_offs")
     if not isinstance(sign_offs, dict):
@@ -399,8 +439,11 @@ def evaluate_release_readiness(payload: dict, repo_root: str | Path) -> dict:
         item = sign_offs.get(role)
         if not isinstance(item, dict) or item.get("approved") is not True:
             blockers.append(f"release sign-off {role} is not approved")
-        elif not _is_sha256(item.get("evidence_sha256")):
-            blockers.append(f"release sign-off {role} requires evidence SHA-256")
+        else:
+            _verify_digest_evidence(
+                root, item, "evidence_path", "evidence_sha256",
+                f"release sign-off {role}", blockers,
+            )
 
     try:
         canonical = json.dumps(
