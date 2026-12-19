@@ -264,7 +264,7 @@ The release gate checks exact candidate identity, SPDX license/legal review, fil
     python scripts/check_release_readiness.py \
       --manifest configs/release/release_gate.template.json \
       --repo-root . \
-      --expected-commit "$(git rev-parse HEAD)" \\
+      --expected-commit "$(git rev-parse HEAD)" \
       --output reports/release_readiness.json
 
 The checked-in template is intentionally **BLOCKED**. Before a production build, create and review `requirements/production.lock` from the complete production and build dependency set, with exact versions and SHA-256 hashes. The Dockerfile requires an immutable, verified Python base-image digest:
