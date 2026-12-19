@@ -1,0 +1,9 @@
+# Template only: do not use until all versions and hashes have been resolved.
+#
+# Generate from the reviewed production dependency inputs, using a trusted lock
+# generator with hashes (for example, pip-compile --generate-hashes). Include every
+# direct and transitive runtime dependency and the build backend used by the Dockerfile.
+#
+# The release gate expects requirements/production.lock to contain only exact
+# package==version pins and one or more --hash=sha256:<64-hex> entries per package.
+# This file intentionally contains no guessed package versions or hashes.
