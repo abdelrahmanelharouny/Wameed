@@ -9,7 +9,8 @@ ENV PYTHONUNBUFFERED=1 \
     WAMEED_BIND_HOST=0.0.0.0 \
     WAMEED_PORT=8000 \
     WAMEED_STORAGE_DIR=/var/lib/wameed \
-    WAMEED_CONFIG_ROOT=/app/configs/imaging
+    WAMEED_CONFIG_ROOT=/app/configs/imaging \
+    WAMEED_DASHBOARD_DIR=/app/web/dashboard
 
 WORKDIR /app
 
