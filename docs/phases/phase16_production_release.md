@@ -63,3 +63,22 @@ A candidate is ready only when the validator reports `READY_FOR_RELEASE` and eac
 - **Model/data governance:** actual approved production model cards and dataset cards need owner review and exact artifact hashes.
 
 Until these blockers are resolved, Wameed must be described as an engineering prototype with implemented release controls—not as a production-certified inspection system.
+
+
+## Container packaging
+
+The repository includes a non-root Docker recipe and a loopback-bound Compose deployment template. The API supports an explicit `WAMEED_DASHBOARD_DIR` so packaged installs can serve dashboard assets from `/app/web/dashboard`. The app bind host and port are configured with `WAMEED_BIND_HOST` and `WAMEED_PORT`; the local defaults remain loopback-only.
+
+The Dockerfile intentionally requires `requirements/production.lock` and a digest-pinned Python base image supplied as `PYTHON_BASE_IMAGE`. Neither is fabricated in the repository. Generate the complete lock only after the supported production target and dependency set are reviewed. The lock must include the build backend and every transitive runtime/build dependency with exact versions and SHA-256 hashes.
+
+Example after that lock exists:
+
+```bash
+docker build \
+  --build-arg PYTHON_BASE_IMAGE='python:3.12-slim@sha256:<verified-digest>' \
+  -t wameed:<version> .
+```
+
+The Compose file binds the application to host loopback for a separately managed TLS reverse proxy, drops Linux capabilities, enables a read-only root filesystem and mounts persistent inspection data. Supply the immutable image digest and API tokens through a secret-managed deployment environment.
+
+A Docker build or deployed service has not been run or accepted in this project session. Production packaging remains blocked until the dependency lock, base image identity and deployment evidence are provided.
