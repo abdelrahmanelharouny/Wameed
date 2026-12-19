@@ -73,7 +73,7 @@ def create_app(
     )
     app.state.store = store
     app.state.service = service
-    dashboard_dir = Path(__file__).resolve().parents[3] / "web" / "dashboard"
+    dashboard_dir = Path(os.environ.get("WAMEED_DASHBOARD_DIR", Path(__file__).resolve().parents[3] / "web" / "dashboard")).expanduser().resolve()
     if dashboard_dir.is_dir():
         app.mount("/dashboard/assets", StaticFiles(directory=dashboard_dir), name="dashboard-assets")
 
