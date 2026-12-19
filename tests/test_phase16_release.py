@@ -170,7 +170,7 @@ def test_checked_in_release_template_is_blocked():
 
 
 def test_complete_synthetic_release_evidence_passes(tmp_path):
-    result = evaluate_release_readiness(_ready(tmp_path), tmp_path)
+    result = evaluate_release_readiness(_ready(tmp_path), tmp_path, expected_commit="b" * 40)
     assert result["status"] == "READY_FOR_RELEASE"
     assert result["blockers"] == []
     assert len(result["manifest_sha256"]) == 64
@@ -181,7 +181,7 @@ def test_release_gate_rejects_unpinned_or_unhashed_dependencies(tmp_path):
     lock = tmp_path / "requirements/production.lock"
     lock.write_text("pillow>=10.0\npyyaml==6.0\n", encoding="utf-8")
     payload["dependency_lock"]["sha256"] = hashlib.sha256(lock.read_bytes()).hexdigest()
-    result = evaluate_release_readiness(payload, tmp_path)
+    result = evaluate_release_readiness(payload, tmp_path, expected_commit="b" * 40)
     assert any("non-exact" in item for item in result["blockers"])
     assert any("no SHA-256 hash" in item for item in result["blockers"])
 
@@ -189,11 +189,11 @@ def test_release_gate_rejects_unpinned_or_unhashed_dependencies(tmp_path):
 def test_release_gate_detects_tampered_card_and_path_traversal(tmp_path):
     payload = _ready(tmp_path)
     (tmp_path / "model.md").write_text("tampered\n", encoding="utf-8")
-    result = evaluate_release_readiness(payload, tmp_path)
+    result = evaluate_release_readiness(payload, tmp_path, expected_commit="b" * 40)
     assert any("SHA-256 mismatch" in item for item in result["blockers"])
     payload["model_cards"][0]["path"] = "../../outside.md"
     payload["model_cards"][0]["sha256"] = H
-    result = evaluate_release_readiness(payload, tmp_path)
+    result = evaluate_release_readiness(payload, tmp_path, expected_commit="b" * 40)
     assert any("repository-relative file" in item for item in result["blockers"])
 
 
@@ -202,7 +202,7 @@ def test_sbom_must_be_valid_cyclonedx_or_spdx(tmp_path):
     path = tmp_path / "sbom.json"
     path.write_text('{"components":[]}', encoding="utf-8")
     payload["sbom"]["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-    result = evaluate_release_readiness(payload, tmp_path)
+    result = evaluate_release_readiness(payload, tmp_path, expected_commit="b" * 40)
     assert any("CycloneDX or SPDX" in item for item in result["blockers"])
 
 
@@ -211,7 +211,7 @@ def test_release_gate_rejects_mutable_container_tags_and_missing_approvals(tmp_p
     payload["container"]["image_digest"] = "wameed:latest"
     payload["security"]["review_approved"] = False
     payload["field_pilot"]["status"] = "NOT_RUN"
-    result = evaluate_release_readiness(payload, tmp_path)
+    result = evaluate_release_readiness(payload, tmp_path, expected_commit="b" * 40)
     assert result["status"] == "BLOCKED"
     assert any("immutable sha256 digest" in item for item in result["blockers"])
     assert any("security review" in item for item in result["blockers"])
@@ -223,7 +223,7 @@ def test_duplicate_card_ids_and_unapproved_limitations_are_blocked(tmp_path):
     duplicate = dict(payload["model_cards"][0])
     duplicate["limitations_disclosed"] = False
     payload["model_cards"].append(duplicate)
-    result = evaluate_release_readiness(payload, tmp_path)
+    result = evaluate_release_readiness(payload, tmp_path, expected_commit="b" * 40)
     assert any("id must be unique" in item for item in result["blockers"])
     assert any("must disclose intended-use limits" in item for item in result["blockers"])
 
@@ -231,7 +231,7 @@ def test_duplicate_card_ids_and_unapproved_limitations_are_blocked(tmp_path):
 def test_non_finite_manifest_values_do_not_crash_the_gate(tmp_path):
     payload = _ready(tmp_path)
     payload["unexpected_numeric_value"] = float("nan")
-    result = evaluate_release_readiness(payload, tmp_path)
+    result = evaluate_release_readiness(payload, tmp_path, expected_commit="b" * 40)
     assert result["status"] == "BLOCKED"
     assert any("JSON-compatible finite values" in item for item in result["blockers"])
 
@@ -239,7 +239,15 @@ def test_non_finite_manifest_values_do_not_crash_the_gate(tmp_path):
 def test_all_evidence_references_are_verified_against_file_bytes(tmp_path):
     payload = _ready(tmp_path)
     (tmp_path / "edge-benchmark.json").write_text("changed after acceptance\\n", encoding="utf-8")
-    result = evaluate_release_readiness(payload, tmp_path)
+    result = evaluate_release_readiness(payload, tmp_path, expected_commit="b" * 40)
     assert result["status"] == "BLOCKED"
     assert any("target-device benchmark report SHA-256 mismatch" in item
+               for item in result["blockers"])
+
+
+def test_release_git_commit_must_match_the_expected_source(tmp_path):
+    payload = _ready(tmp_path)
+    result = evaluate_release_readiness(payload, tmp_path, expected_commit="c" * 40)
+    assert result["status"] == "BLOCKED"
+    assert any("does not match the expected source commit" in item
                for item in result["blockers"])
