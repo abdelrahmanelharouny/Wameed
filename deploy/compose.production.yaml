@@ -1,6 +1,6 @@
 services:
   wameed:
-    image: ${WAMEED_IMAGE:?Set WAMEED_IMAGE to an immutable sha256 image reference}
+    image: "${WAMEED_IMAGE:?Set WAMEED_IMAGE to an immutable sha256 image reference}"
     container_name: wameed
     restart: unless-stopped
     init: true
@@ -12,7 +12,8 @@ services:
       WAMEED_PORT: "8000"
       WAMEED_STORAGE_DIR: "/var/lib/wameed"
       WAMEED_CONFIG_ROOT: "/app/configs/imaging"
-      WAMEED_API_TOKENS: ${WAMEED_API_TOKENS:?Inject role tokens from an external secret manager}
+      WAMEED_DASHBOARD_DIR: "/app/web/dashboard"
+      WAMEED_API_TOKENS: "${WAMEED_API_TOKENS:?Inject role tokens from an external secret manager}"
     volumes:
       - wameed-data:/var/lib/wameed
     tmpfs:
