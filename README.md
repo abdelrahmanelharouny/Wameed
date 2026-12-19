@@ -8,7 +8,7 @@
 
 Wameed turns Electroluminescence (EL) images of photovoltaic cells/modules into traceable engineering diagnostics: image quality control → defect classification/detection/segmentation → geometric defect metrics → electrical connectivity analysis → **conditionally** calibrated power-loss estimation — with a hard rule that un-calibrated estimates are never presented as measured watts.
 
-**Current status (2026-12-19):** `main` includes Phases 0–15, including the Phase 12 inference foundation, Phase 13 application/dashboard, Phase 14 validation tooling and Phase 15 pilot-readiness gate. Phase 16 release controls are under review in PR #13. Hardware acceptance, empirical field validation and production release remain evidence-gated; no real-device metrics or field-pilot outcomes are claimed.
+**Current status (2026-12-19):** `main` includes Phases 0–16 software engineering deliverables. Phase 16 release-readiness controls and production handover tooling were merged in PR #13. Hardware acceptance, empirical field validation and the actual production release remain evidence-gated; no real-device metrics or field-pilot outcomes are claimed.
 
 ## Repository map
 
