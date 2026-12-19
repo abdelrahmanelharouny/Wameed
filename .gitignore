@@ -15,6 +15,9 @@ data/manifests/*.json.tmp
 *.onnx
 *.engine
 
+# Local application runtime data
+/var/
+
 # Model / experiment outputs
 model_artifacts/
 mlruns/
