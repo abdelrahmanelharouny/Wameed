@@ -1,0 +1,80 @@
+{
+  "schema_version": "wameed.release-gate.v1",
+  "release": {
+    "version": "0.0.0",
+    "git_commit": "PENDING",
+    "build_date": "YYYY-MM-DD"
+  },
+  "licensing": {
+    "project_spdx_id": "LicenseRef-TBD",
+    "legal_review_approved": false,
+    "license_file": "LICENSE",
+    "license_file_sha256": null,
+    "third_party_notices": "THIRD_PARTY_NOTICES.md",
+    "third_party_notices_sha256": null,
+    "legal_review_evidence_sha256": null
+  },
+  "dependency_lock": {
+    "path": "requirements/production.lock",
+    "sha256": null
+  },
+  "security": {
+    "review_approved": false,
+    "review_evidence_sha256": null,
+    "dependency_vulnerability_scan": "NOT_RUN",
+    "dependency_scan_sha256": null,
+    "threat_model_reviewed": false,
+    "threat_model_path": "docs/security/threat_model.md",
+    "threat_model_sha256": null
+  },
+  "sbom": {
+    "path": "reports/sbom.cdx.json",
+    "sha256": null
+  },
+  "container": {
+    "image_digest": null,
+    "signature_verified": false,
+    "signature_evidence_sha256": null,
+    "build_provenance_sha256": null
+  },
+  "model_cards": [],
+  "dataset_cards": [],
+  "edge_acceptance": {
+    "status": "BLOCKED",
+    "profile_sha256": null,
+    "benchmark_sha256": null,
+    "parity_report_sha256": null
+  },
+  "field_pilot": {
+    "status": "NOT_RUN",
+    "final_report_sha256": null
+  },
+  "deployment": {
+    "tls_termination_verified": false,
+    "secrets_managed_externally": false,
+    "role_access_reviewed": false,
+    "backup_restore_tested": false,
+    "health_check_passed": false,
+    "incident_response_ready": false,
+    "data_retention_approved": false,
+    "operational_owner_role": "PENDING",
+    "hosting_environment": "PENDING",
+    "retention_policy_id": "PENDING",
+    "backup_restore_evidence_sha256": null,
+    "health_check_evidence_sha256": null
+  },
+  "sign_offs": {
+    "technical_owner": {
+      "approved": false,
+      "evidence_sha256": null
+    },
+    "security_owner": {
+      "approved": false,
+      "evidence_sha256": null
+    },
+    "operations_owner": {
+      "approved": false,
+      "evidence_sha256": null
+    }
+  }
+}
