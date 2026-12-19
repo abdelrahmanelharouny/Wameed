@@ -41,6 +41,21 @@ def _ready(root: Path) -> dict:
     )
     model_hash = _write(root, "model.md", "Approved model card\n")
     dataset_hash = _write(root, "dataset.md", "Approved dataset card\n")
+    legal_review_hash = _write(root, "legal-review.md", "Reviewed legal evidence\n")
+    security_review_hash = _write(root, "security-review.md", "Reviewed security evidence\n")
+    dependency_scan_hash = _write(root, "dependency-scan.json", "No known vulnerable packages\n")
+    signature_hash = _write(root, "signature-verification.json", "Signature verified\n")
+    provenance_hash = _write(root, "build-provenance.json", "Build provenance\n")
+    edge_profile_hash = _write(root, "edge-profile.yaml", "accepted: true\n")
+    edge_benchmark_hash = _write(root, "edge-benchmark.json", "benchmark evidence\n")
+    edge_parity_hash = _write(root, "edge-parity.json", "parity evidence\n")
+    pilot_report_hash = _write(root, "pilot-report.pdf", "independent pilot report\n")
+    backup_hash = _write(root, "backup-restore.md", "Restore verified\n")
+    health_hash = _write(root, "health-check.md", "Health checks passed\n")
+    signoff_hashes = {
+        role: _write(root, f"{role}-signoff.md", f"{role} approval\n")
+        for role in ("technical_owner", "security_owner", "operations_owner")
+    }
     return {
         "schema_version": "wameed.release-gate.v1",
         "release": {
