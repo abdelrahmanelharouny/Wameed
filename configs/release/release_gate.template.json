@@ -12,6 +12,7 @@
     "license_file_sha256": null,
     "third_party_notices": "THIRD_PARTY_NOTICES.md",
     "third_party_notices_sha256": null,
+    "legal_review_evidence_path": "evidence/legal-review-approval.pdf",
     "legal_review_evidence_sha256": null
   },
   "dependency_lock": {
@@ -20,8 +21,10 @@
   },
   "security": {
     "review_approved": false,
+    "review_evidence_path": "evidence/security-review.pdf",
     "review_evidence_sha256": null,
     "dependency_vulnerability_scan": "NOT_RUN",
+    "dependency_scan_report_path": "evidence/dependency-scan.json",
     "dependency_scan_sha256": null,
     "threat_model_reviewed": false,
     "threat_model_path": "docs/security/threat_model.md",
@@ -34,19 +37,25 @@
   "container": {
     "image_digest": null,
     "signature_verified": false,
+    "signature_evidence_path": "evidence/container-signature.json",
     "signature_evidence_sha256": null,
+    "build_provenance_path": "evidence/build-provenance.json",
     "build_provenance_sha256": null
   },
   "model_cards": [],
   "dataset_cards": [],
   "edge_acceptance": {
     "status": "BLOCKED",
+    "profile_path": "evidence/edge/device-profile.yaml",
     "profile_sha256": null,
+    "benchmark_path": "evidence/edge/benchmark.json",
     "benchmark_sha256": null,
+    "parity_report_path": "evidence/edge/numerical-parity.json",
     "parity_report_sha256": null
   },
   "field_pilot": {
     "status": "NOT_RUN",
+    "final_report_path": "evidence/field-pilot/final-report.pdf",
     "final_report_sha256": null
   },
   "deployment": {
@@ -60,20 +69,25 @@
     "operational_owner_role": "PENDING",
     "hosting_environment": "PENDING",
     "retention_policy_id": "PENDING",
+    "backup_restore_evidence_path": "evidence/operations/backup-restore-report.pdf",
     "backup_restore_evidence_sha256": null,
+    "health_check_evidence_path": "evidence/operations/health-check-report.pdf",
     "health_check_evidence_sha256": null
   },
   "sign_offs": {
     "technical_owner": {
       "approved": false,
+      "evidence_path": "evidence/sign-offs/technical-owner.pdf",
       "evidence_sha256": null
     },
     "security_owner": {
       "approved": false,
+      "evidence_path": "evidence/sign-offs/security-owner.pdf",
       "evidence_sha256": null
     },
     "operations_owner": {
       "approved": false,
+      "evidence_path": "evidence/sign-offs/operations-owner.pdf",
       "evidence_sha256": null
     }
   }
