@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -24,6 +25,10 @@ def main() -> int:
         help="Repository root used to resolve and hash evidence files.",
     )
     parser.add_argument(
+        "--expected-commit",
+        help="Expected full source commit SHA (defaults to GITHUB_SHA or local git HEAD).",
+    )
+    parser.add_argument(
         "--output", type=Path,
         help="Optional path for the machine-readable JSON readiness report.",
     )
@@ -38,7 +43,11 @@ def main() -> int:
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         parser.error(f"cannot read release manifest: {exc}")
 
-    result = evaluate_release_readiness(payload, args.repo_root)
+    result = evaluate_release_readiness(
+        payload,
+        args.repo_root,
+        expected_commit=args.expected_commit or os.environ.get("GITHUB_SHA"),
+    )
     serialized = json.dumps(result, indent=2, sort_keys=True, allow_nan=False) + "\n"
     print(serialized, end="")
 
