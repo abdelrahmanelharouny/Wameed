@@ -208,3 +208,21 @@ jobs:
         run: pip install -e ".[dev]"
       - name: Validate the intentionally blocked pilot template and gate invariants
         run: pytest -q tests/test_phase15_pilot_gate.py
+
+
+  phase16-release-readiness:
+    name: Phase 16 release evidence gate (Python 3.12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install package and dev dependencies
+        run: pip install -e ".[dev]"
+      - name: Test release gate contracts
+        run: pytest -q tests/test_phase16_release.py
+      - name: Confirm the release template is blocked until external evidence exists
+        run: python scripts/check_release_readiness.py --manifest configs/release/release_gate.template.json --repo-root . --report-only
