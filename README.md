@@ -215,3 +215,63 @@ The implementation and data contracts are documented in docs/phases/phase6_11_im
     python scripts/run_genicam_capture.py --captures 10
 
 The full-run runner calls the MSPS baselines, Phase 7 comparison and configured evidence steps. Fine-grained Phase 6 labels, Phase 8 fiducials, Phase 9 reviewed metallization masks and Phase 10 paired electrical measurements are optional local inputs. Invalid supplied evidence blocks preflight rather than silently being treated as usable. GenICam HIL is a hardware-host action, separate from synthetic CI.
+
+
+## Phases 12–16 — Optimization, Application, Validation and Release
+
+These phases establish the software and evidence controls required to move Wameed from engineering workflows toward a controlled inspection product. A merged implementation or green synthetic CI suite is **not** equivalent to hardware acceptance, scientific validation, a completed field pilot or production certification.
+
+### Phase 12 — Inference optimization and edge deployment
+
+The inference package provides checksummed model manifests, PyTorch-to-ONNX export, ONNX Runtime and PyTorch adapters, static QDQ INT8 calibration, a TensorRT build wrapper, warm-up-aware P50/P95/P99 profiling and output-parity/device-budget checks.
+
+Target-device acceptance is still **BLOCKED**. Supply the exact edge device, accepted checkpoint, representative calibration/validation data, execution provider, camera/input profile and pre-registered latency, memory, throughput and thermal budgets before collecting a target benchmark. Do not treat a synthetic benchmark or workstation timing as edge acceptance.
+
+See [Phase 12 acceptance notes](docs/phases/phase12_inference_optimization.md) and [the Phase 16 release gate](docs/phases/phase16_production_release.md).
+
+### Phase 13 — Application, dashboard and reporting
+
+The authenticated FastAPI application and dashboard provide inspection intake, persistent records, evidence artifacts, audit events, JSON/CSV/PDF reporting and role-based viewer/operator/admin access.
+
+Install and run locally:
+
+    pip install -e ".[imaging,application]"
+    # Configure WAMEED_API_TOKENS through a secure local environment.
+    python scripts/serve_application.py
+
+The API defaults to loopback binding. `WAMEED_BIND_HOST` and `WAMEED_PORT` are configurable for a reviewed container/reverse-proxy deployment. Never expose the plain HTTP application directly to an untrusted network.
+
+### Phase 14 — System integration and validation
+
+The validation package covers specimen-disjoint metric aggregation, false-positive/false-negative reporting, OOD calibration and deterministic fault injection. The current automated checks use synthetic contracts and software failure simulations. Real-data end-to-end acceptance still requires a frozen representative specimen set, independently reviewed labels/references, target hardware and expert review.
+
+### Phase 15 — Field pilot
+
+The readiness validator and evidence templates require site authorization, safety approvals, an inspection-only scope, accepted Phase 12 device evidence, specimen/protocol hashes, an independently calibrated reference instrument, blinded expert review, pre-registered acceptance limits and named sign-offs.
+
+Run the readiness check:
+
+    python scripts/validate_phase15_pilot.py \
+      --manifest configs/pilot/field_pilot_gate.template.json \
+      --output reports/phase15-pilot-readiness.json
+
+The supplied manifest intentionally returns `BLOCKED`. Phase 15 software readiness is implemented; the actual field pilot remains **NOT RUN** until a competent site authority authorizes it and the required independent evidence exists. Wameed must not energize or control electrical equipment.
+
+### Phase 16 — Production release and handover
+
+The release gate checks exact candidate identity, SPDX license/legal review, file hashes and safe paths, hash-pinned dependency locks, SBOM structure, immutable container digest/signature/provenance, approved model and dataset cards, Phase 12 and Phase 15 evidence, deployment/operations controls and technical/security/operations sign-offs.
+
+    python scripts/check_release_readiness.py \
+      --manifest configs/release/release_gate.template.json \
+      --repo-root . \
+      --output reports/release_readiness.json
+
+The checked-in template is intentionally **BLOCKED**. Before a production build, create and review `requirements/production.lock` from the complete production and build dependency set, with exact versions and SHA-256 hashes. The Dockerfile requires an immutable, verified Python base-image digest:
+
+    docker build \
+      --build-arg PYTHON_BASE_IMAGE='python:3.12-slim@sha256:<verified-digest>' \
+      -t wameed:<version> .
+
+The deployment template is in `deploy/compose.production.yaml`. Keep API tokens in an external secret manager, terminate TLS at a reviewed reverse proxy, and publish only an immutable signed image that matches the validated release manifest.
+
+**Current release boundary:** Phase 16 tooling is implemented, but Wameed is not production-released. The project license is undecided (`LicenseRef-TBD` remains in package metadata), there is no accepted target-device report or completed field pilot, and real security/deployment/model/data approvals must still be supplied. See [the release checklist](docs/release/release_checklist.md), [operations runbook](docs/release/operations_runbook.md) and [release readiness report](reports/phase16_release_readiness.md).
