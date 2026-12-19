@@ -1,0 +1,81 @@
+{
+  "schema_version": "wameed.field-pilot-gate.v1",
+  "pilot_id": "REPLACE_WITH_UNIQUE_PILOT_ID",
+  "site": {
+    "site_id": "PENDING",
+    "country": "PENDING",
+    "facility_owner": "PENDING",
+    "site_contact_role": "PENDING"
+  },
+  "schedule": {
+    "start_date": "YYYY-MM-DD",
+    "end_date": "YYYY-MM-DD"
+  },
+  "safety_approvals": {
+    "site_authorization": {"approved": false, "evidence_sha256": null},
+    "documented_risk_assessment": {"approved": false, "evidence_sha256": null},
+    "approved_safe_work_method": {"approved": false, "evidence_sha256": null},
+    "electrical_isolation_and_loto_plan": {"approved": false, "evidence_sha256": null},
+    "emergency_and_stop_work_plan": {"approved": false, "evidence_sha256": null},
+    "operator_training_and_competency": {"approved": false, "evidence_sha256": null},
+    "required_ppe_confirmed": {"approved": false, "evidence_sha256": null},
+    "site_safety_officer_approval": {"approved": false, "evidence_sha256": null}
+  },
+  "system_scope": {
+    "inspection_only": true,
+    "may_control_or_energize_equipment": false,
+    "human_authority_required": true,
+    "camera_id": "PENDING",
+    "edge_device_id": "PENDING",
+    "approved_model_id": "PENDING",
+    "model_artifact_sha256": null
+  },
+  "edge_acceptance": {
+    "status": "BLOCKED",
+    "target_device_tested": false,
+    "profile_sha256": null,
+    "benchmark_sha256": null
+  },
+  "data_and_protocol": {
+    "specimen_manifest_id": "PENDING",
+    "specimen_manifest_sha256": null,
+    "annotation_manifest_sha256": null,
+    "split_manifest_sha256": null,
+    "measurement_protocol_id": "PENDING",
+    "annotation_protocol_id": "PENDING",
+    "test_split_frozen_before_pilot": false,
+    "traceability_to_specimen_required": true
+  },
+  "reference_instrument": {
+    "instrument_type": "PENDING",
+    "manufacturer_model": "PENDING",
+    "serial_number": "PENDING",
+    "calibration_certificate_id": "PENDING",
+    "certificate_sha256": null,
+    "calibration_valid_until": "YYYY-MM-DD",
+    "calibration_verified": false,
+    "measurement_protocol_id": "PENDING",
+    "measurements_independent_of_model": true,
+    "uncertainty_recorded": false
+  },
+  "independent_review": {
+    "reviewer_ids": [],
+    "blinded_to_model_output": false,
+    "disagreements_adjudicated": false,
+    "adjudication_record_sha256": null
+  },
+  "pre_registered_acceptance": {
+    "max_false_positive_rate": null,
+    "max_false_negative_rate": null,
+    "max_ood_miss_rate": null,
+    "max_review_fraction": null,
+    "frozen_before_first_inspection": false
+  },
+  "sign_offs": {
+    "site_safety_officer": {"approved": false, "role": "PENDING", "approval_evidence_sha256": null},
+    "technical_owner": {"approved": false, "role": "PENDING", "approval_evidence_sha256": null},
+    "data_quality_owner": {"approved": false, "role": "PENDING", "approval_evidence_sha256": null}
+  },
+  "pilot_completed": false,
+  "pilot_report_sha256": null
+}
