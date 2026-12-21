@@ -2,25 +2,27 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
-  --bg-base: #0a1018;
-  --bg-elevated: #111b27;
-  --bg-surface: #152130;
-  --bg-sunken: #080e16;
-  --bg-hover: #192839;
-  --bg-canvas: #050a10;
+  /* Pitch-black monochrome HUD palette (style-reference-hud.jpg override) */
+  --bg-base: #050607;
+  --bg-elevated: #0a0c0f;
+  --bg-surface: #101318;
+  --bg-sunken: #07090b;
+  --bg-hover: #141820;
+  --bg-canvas: #020304;
 
-  --border: #243546;
-  --border-strong: #344d64;
-  --border-accent: #4fa396;
+  --border: #232830;
+  --border-strong: #343b46;
+  --border-accent: #edf1f5;
 
-  --text-primary: #eef4fa;
-  --text-secondary: #bcccdb;
-  --text-muted: #93a9bc;
+  --text-primary: #f0f3f7;
+  --text-secondary: #c0c7d0;
+  --text-muted: #939ca8;
 
-  --accent: #85d5c6;
-  --accent-hover: #a1eadc;
-  --accent-ink: #06201e;
-  --accent-soft: #133532;
+  /* Monochrome UI controls — color reserved strictly for status & warnings */
+  --accent: #edf1f5;
+  --accent-hover: #ffffff;
+  --accent-ink: #050607;
+  --accent-soft: #171b22;
 
   /* Semantic tones: COMPLETE uses info (processed), PASS uses ok (quality verified) */
   --info: #8ec5e8;
@@ -39,16 +41,16 @@
   --bad-bg: #3d2122;
   --bad-border: #6d3638;
 
-  --neutral-bg: #1c2b3a;
-  --neutral-border: #31465a;
+  --neutral-bg: #141820;
+  --neutral-border: #303742;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.03);
-  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.58);
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.65);
 
-  /* Scoped black monochrome HUD tokens (Inspection Detail reference override) */
+  /* Scoped black monochrome HUD tokens (shared with Inspection Detail) */
   --hud-bg: #050607;
   --hud-panel: #0a0c0f;
   --hud-sunken: #07090b;
