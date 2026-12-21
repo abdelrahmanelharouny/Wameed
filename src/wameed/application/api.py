@@ -108,6 +108,182 @@ def create_app(
     def health():
         return {"status": "ok", "service": "wameed-inspection-api", "api_version": "v1"}
 
+    def _sanitize_text(value: str) -> str:
+        repo_root = Path(__file__).resolve().parents[3]
+        text = str(value)
+        for root_str in (str(repo_root), repo_root.as_posix()):
+            if root_str in text:
+                text = text.replace(root_str, "<repo>")
+        return text
+
+    def _probe_runtime() -> dict:
+        import importlib.util
+        import platform
+
+        ort_installed = importlib.util.find_spec("onnxruntime") is not None
+        ort_version = None
+        if ort_installed:
+            try:
+                import onnxruntime as ort
+                ort_version = getattr(ort, "__version__", None)
+            except Exception:
+                ort_version = None
+
+        torch_installed = importlib.util.find_spec("torch") is not None
+        torch_version = None
+        cuda_available = False
+        if torch_installed:
+            try:
+                import torch
+                torch_version = getattr(torch, "__version__", None)
+                cuda_available = bool(torch.cuda.is_available())
+            except Exception:
+                torch_version = None
+                cuda_available = False
+
+        return {
+            "python_version": platform.python_version(),
+            "platform": platform.system(),
+            "onnxruntime_installed": ort_installed,
+            "onnxruntime_version": ort_version,
+            "torch_installed": torch_installed,
+            "torch_version": torch_version,
+            "cuda_available": cuda_available,
+            "active_checkpoint": None,
+            "device_acceptance_status": "BLOCKED",
+            "note": (
+                "No accepted production checkpoint or target-device benchmark is loaded. "
+                "Workstation CPU metrics must not be presented as edge acceptance."
+            ),
+        }
+
+    def _load_gate_summary(kind: str) -> dict:
+        repo_root = Path(__file__).resolve().parents[3]
+        if kind == "pilot":
+            template_rel = "configs/pilot/field_pilot_gate.template.json"
+            template_path = repo_root / template_rel
+            if not template_path.is_file():
+                return {
+                    "status": "UNAVAILABLE",
+                    "schema_version": "wameed.field-pilot-validation.v1",
+                    "blockers": ["Pilot gate template not present in repository layout"],
+                    "warnings": [],
+                    "interpretation": "Pilot gate template could not be read.",
+                    "source_template": template_rel,
+                }
+            try:
+                from ..pilot.gate import validate_field_pilot_gate
+                payload = json.loads(template_path.read_text(encoding="utf-8"))
+                result = validate_field_pilot_gate(payload)
+            except Exception:
+                return {
+                    "status": "UNAVAILABLE",
+                    "schema_version": "wameed.field-pilot-validation.v1",
+                    "blockers": ["Pilot gate evaluation failed; inspect server logs"],
+                    "warnings": [],
+                    "interpretation": "Pilot gate evaluation unavailable.",
+                    "source_template": template_rel,
+                }
+            return {
+                "status": result.get("status", "BLOCKED"),
+                "schema_version": result.get("schema_version", "wameed.field-pilot-validation.v1"),
+                "blockers": [_sanitize_text(b) for b in result.get("blockers", [])],
+                "warnings": [_sanitize_text(w) for w in result.get("warnings", [])],
+                "interpretation": _sanitize_text(
+                    result.get(
+                        "interpretation",
+                        "Field pilot remains NOT RUN until authorized safety and independent reference evidence exist.",
+                    )
+                ),
+                "source_template": template_rel,
+            }
+
+        template_rel = "configs/release/release_gate.template.json"
+        template_path = repo_root / template_rel
+        if not template_path.is_file():
+            return {
+                "status": "UNAVAILABLE",
+                "schema_version": "wameed.release-validation.v1",
+                "blockers": ["Release gate template not present in repository layout"],
+                "warnings": [],
+                "interpretation": "Release gate template could not be read.",
+                "manifest_sha256": None,
+                "source_template": template_rel,
+            }
+        try:
+            from ..release.gates import evaluate_release_readiness
+            payload = json.loads(template_path.read_text(encoding="utf-8"))
+            result = evaluate_release_readiness(payload, repo_root)
+        except Exception:
+            return {
+                "status": "UNAVAILABLE",
+                "schema_version": "wameed.release-validation.v1",
+                "blockers": ["Release gate evaluation failed; inspect server logs"],
+                "warnings": [],
+                "interpretation": "Release gate evaluation unavailable.",
+                "manifest_sha256": None,
+                "source_template": template_rel,
+            }
+        return {
+            "status": result.get("status", "BLOCKED"),
+            "schema_version": result.get("schema_version", "wameed.release-validation.v1"),
+            "blockers": [_sanitize_text(b) for b in result.get("blockers", [])],
+            "warnings": [_sanitize_text(w) for w in result.get("warnings", [])],
+            "interpretation": _sanitize_text(
+                result.get(
+                    "interpretation",
+                    "Release is blocked until every external evidence gate passes review.",
+                )
+            ),
+            "manifest_sha256": result.get("manifest_sha256"),
+            "source_template": template_rel,
+        }
+
+    _PHASE_MATRIX = [
+        {"id": 0, "title": "Charter, Scope & Governance", "category": "offline_foundation", "software_status": "DELIVERED", "acceptance_status": "BASELINE", "dashboard_surface": "Documentation & Traceability"},
+        {"id": 1, "title": "Dataset Registry & Auditing", "category": "offline_foundation", "software_status": "DELIVERED", "acceptance_status": "LOCAL_DATA_GATED", "dashboard_surface": "Provenance metadata only"},
+        {"id": 2, "title": "Hardware & Acquisition Spec", "category": "offline_foundation", "software_status": "DELIVERED", "acceptance_status": "HARDWARE_GATED", "dashboard_surface": "Camera profile metadata"},
+        {"id": 3, "title": "Ontology & Group-Aware Splits", "category": "offline_foundation", "software_status": "DELIVERED", "acceptance_status": "BASELINE", "dashboard_surface": "Label/split provenance"},
+        {"id": 4, "title": "Imaging Pipeline, Quality & Grid", "category": "inspection_pipeline", "software_status": "DELIVERED", "acceptance_status": "ACTIVE_IN_API", "dashboard_surface": "EL Canvas + Quality & Stages Tab"},
+        {"id": 5, "title": "ELPV Severity-Proxy Classification", "category": "inspection_pipeline", "software_status": "DELIVERED", "acceptance_status": "BLOCKED_NO_CHECKPOINT", "dashboard_surface": "ML & Defects Tab (3-state)"},
+        {"id": 6, "title": "Defect Detection (MSPS / COCO)", "category": "inspection_pipeline", "software_status": "DELIVERED", "acceptance_status": "BLOCKED_NO_CHECKPOINT", "dashboard_surface": "EL Canvas Boxes + ML Tab"},
+        {"id": 7, "title": "Defect Segmentation (U-Net / SegFormer)", "category": "inspection_pipeline", "software_status": "DELIVERED", "acceptance_status": "BLOCKED_NO_CHECKPOINT", "dashboard_surface": "EL Canvas Mask + ML Tab"},
+        {"id": 8, "title": "Calibrated Planar Geometry (mm)", "category": "inspection_pipeline", "software_status": "DELIVERED", "acceptance_status": "CALIBRATION_GATED", "dashboard_surface": "Geometry Tab (mm / uncalibrated)"},
+        {"id": 9, "title": "Metallization Topology Graph", "category": "inspection_pipeline", "software_status": "DELIVERED", "acceptance_status": "NOT_MEASURED", "dashboard_surface": "Electrical & Power Tab"},
+        {"id": 10, "title": "Conditional Power-Loss Calibration", "category": "inspection_pipeline", "software_status": "DELIVERED", "acceptance_status": "NOT_ESTIMABLE", "dashboard_surface": "Electrical & Power Tab"},
+        {"id": 11, "title": "Durable Capture Runtime & GenICam", "category": "inspection_pipeline", "software_status": "DELIVERED", "acceptance_status": "HARDWARE_GATED", "dashboard_surface": "Traceability & Session Metadata"},
+        {"id": 12, "title": "Inference Optimization & Edge Deployment", "category": "governance_ops", "software_status": "DELIVERED", "acceptance_status": "BLOCKED", "dashboard_surface": "System & Gates Workspace"},
+        {"id": 13, "title": "Application, Dashboard & Reporting", "category": "inspection_pipeline", "software_status": "DELIVERED", "acceptance_status": "ACTIVE_IN_API", "dashboard_surface": "Full Console, Compare & Audit"},
+        {"id": 14, "title": "System Validation, OOD & Faults", "category": "governance_ops", "software_status": "DELIVERED", "acceptance_status": "EMPIRICAL_PENDING", "dashboard_surface": "System & Gates Workspace"},
+        {"id": 15, "title": "Field Pilot Readiness & Safety", "category": "governance_ops", "software_status": "DELIVERED", "acceptance_status": "BLOCKED", "dashboard_surface": "System & Gates Workspace"},
+        {"id": 16, "title": "Production Release & Handover", "category": "governance_ops", "software_status": "DELIVERED", "acceptance_status": "BLOCKED", "dashboard_surface": "System & Gates Workspace"},
+    ]
+
+    @app.get("/api/v1/me")
+    def get_current_user(identity: dict = Depends(require_role("viewer"))):
+        level = _ROLE_LEVEL[identity["role"]]
+        return {
+            "actor": identity["actor"],
+            "role": identity["role"],
+            "permissions": {
+                "can_view": True,
+                "can_upload": level >= _ROLE_LEVEL["operator"],
+                "can_attach_artifacts": level >= _ROLE_LEVEL["operator"],
+                "can_verify_audit": level >= _ROLE_LEVEL["admin"],
+            },
+        }
+
+    @app.get("/api/v1/system/gates")
+    def get_system_gates(identity: dict = Depends(require_role("viewer"))):
+        return {
+            "schema_version": "wameed.system-gates.v1",
+            "phase_count": len(_PHASE_MATRIX),
+            "phases": _PHASE_MATRIX,
+            "inference": _probe_runtime(),
+            "pilot_gate": _load_gate_summary("pilot"),
+            "release_gate": _load_gate_summary("release"),
+        }
+
     @app.get("/api/v1/configs")
     def list_configs(identity: dict = Depends(require_role("viewer"))):
         return {"configs": service.available_configs}

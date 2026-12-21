@@ -1,64 +1,18 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <title>Wameed | Inspection Console</title>
-  <link rel="stylesheet" href="/dashboard/assets/styles.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Wameed | Inspection workspace</title>
+  <script type="module" crossorigin src="/dashboard/assets/app.js"></script>
+  <link rel="stylesheet" crossorigin href="/dashboard/assets/styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="/dashboard"><span class="brand-mark">W</span><span>Wameed <small>INSPECTION CONSOLE</small></span></a>
-    <div class="top-actions"><span id="api-status" class="status-dot">Checking API</span><button id="token-button" class="quiet">API token</button></div>
-  </header>
-  <main class="shell">
-    <section class="hero">
-      <div><p class="eyebrow">ELECTROLUMINESCENCE DIAGNOSTICS</p><h1>Inspection workspace</h1><p class="muted">Review source captures, image-quality decisions, engineering outputs and traceable evidence in one place.</p></div>
-      <div class="hero-note"><span class="pulse"></span><span>Evidence-first workflow</span><small>Predictions are not electrical measurements.</small></div>
-    </section>
-    <section class="grid">
-      <aside class="panel intake">
-        <div class="section-head"><div><p class="eyebrow">NEW RUN</p><h2>Start an inspection</h2></div><span class="step-tag">01 / INTAKE</span></div>
-        <form id="upload-form">
-          <label class="dropzone" for="image-file"><span class="upload-icon">↑</span><strong>Choose an EL image</strong><small>PNG, JPEG or TIFF · up to 20 MB</small><span id="file-name" class="file-name">No file selected</span></label>
-          <input id="image-file" type="file" accept=".png,.jpg,.jpeg,.tif,.tiff,.bmp" required>
-          <label for="config-id">Imaging pipeline</label><select id="config-id"><option value="elpv">ELPV · cell-level</option><option value="supsi">SUPSI · cell-level</option><option value="mock_module">Full module · 2×3</option></select>
-          <button class="primary" type="submit">Submit inspection <span>→</span></button>
-          <p class="fine">The original upload is persisted before processing. The pipeline configuration is selected from the repository allowlist.</p>
-        </form>
-        <div id="upload-message" class="message" aria-live="polite"></div>
-      </aside>
-      <section class="panel overview">
-        <div class="section-head"><div><p class="eyebrow">WORK QUEUE</p><h2>Recent inspections</h2></div><button id="refresh-button" class="quiet">Refresh ↻</button></div>
-        <div class="stats">
-          <div><span id="count-total">—</span><small>Total shown</small></div>
-          <div><span id="count-review">—</span><small>Needs review</small></div>
-          <div><span id="count-failed">—</span><small>Failed</small></div>
-        </div>
-        <div class="table-wrap"><table><thead><tr><th>Inspection</th><th>Pipeline</th><th>Status</th><th>Created</th></tr></thead><tbody id="inspection-rows"><tr><td colspan="4" class="empty">Connect to the API to load inspections.</td></tr></tbody></table></div>
-      </section>
-    </section>
-    <section id="detail-panel" class="panel detail hidden">
-      <div class="section-head"><div><p class="eyebrow">INSPECTION RECORD</p><h2 id="detail-title">Inspection detail</h2><p id="detail-subtitle" class="muted"></p></div><button id="close-detail" class="quiet">Close ×</button></div>
-      <div class="detail-grid">
-        <div class="source-column"><div class="image-frame"><img id="source-image" alt="Original electroluminescence capture"></div><div class="artifact-list" id="artifact-list"></div></div>
-        <div class="result-column">
-          <div class="metric-cards">
-            <article><small>PROCESSING STATUS</small><strong id="result-status">—</strong></article>
-            <article><small>QUALITY GATE</small><strong id="quality-status">NOT REPORTED</strong></article>
-            <article><small>PIPELINE TIME</small><strong id="processing-time">—</strong></article>
-          </div>
-          <h3>Quality and processing</h3><div id="quality-detail" class="result-block muted">No processing report available yet.</div>
-          <h3>Engineering outputs</h3><div id="engineering-detail" class="result-block"></div>
-          <h3>Electrical diagnostics</h3><div id="electrical-detail" class="result-block warning">No independent electrical evidence is attached to this inspection. Connectivity and power-loss values are not inferred from visual candidates.</div>
-          <h3>Traceability</h3><div id="provenance-detail" class="result-block"></div>
-          <div class="export-row"><a id="json-export" class="secondary" href="#">JSON report</a><a id="csv-export" class="secondary" href="#">CSV summary</a><a id="pdf-export" class="secondary" href="#">PDF report</a></div>
-        </div>
-      </div>
-    </section>
-    <footer><span>Wameed · Evidence-led EL diagnostics</span><span>Source images and reports remain linked by inspection ID and SHA-256.</span></footer>
-  </main>
-  <script src="/dashboard/assets/app.js" defer></script>
+  <div id="root">
+    <div style="padding:32px;font-family:system-ui,sans-serif;color:#9eb1c0;background:#0b1119;min-height:100vh">
+      Loading Wameed Inspection workspace…
+    </div>
+  </div>
 </body>
 </html>
