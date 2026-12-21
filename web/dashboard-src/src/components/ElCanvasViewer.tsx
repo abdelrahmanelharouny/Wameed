@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type WheelEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Layers, Maximize2, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { fetchBlob } from "../api/client";
 import type { ArtifactRecord, CellRecord, ProcessingReport } from "../types/wameed";
@@ -195,10 +195,10 @@ export function ElCanvasViewer({ inspectionId, report, artifacts }: ElCanvasView
     const originX = (width - drawW) / 2 + pan.x;
     const originY = (height - drawH) / 2 + pan.y;
 
-    // 1. Source EL Image with display-only brightness/contrast
+    // 1. Source EL Image with display-only brightness/contrast (raw pixels, no default smoothing)
     ctx.save();
     ctx.filter = `brightness(${brightness}%) contrast(${contrast}%)`;
-    ctx.imageSmoothingEnabled = zoom < 2.2;
+    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(sourceImg, originX, originY, drawW, drawH);
     ctx.restore();
 
@@ -340,11 +340,18 @@ export function ElCanvasViewer({ inspectionId, report, artifacts }: ElCanvasView
     }
   }
 
-  function handleWheel(event: WheelEvent<HTMLDivElement>) {
-    event.preventDefault();
-    const factor = event.deltaY < 0 ? 1.15 : 0.87;
-    setZoom((prev) => Math.max(0.5, Math.min(5, Number((prev * factor).toFixed(2)))));
-  }
+  // Non-passive wheel listener so zoom prevents page scroll without console warning
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return undefined;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const factor = event.deltaY < 0 ? 1.15 : 0.87;
+      setZoom((prev) => Math.max(0.5, Math.min(5, Number((prev * factor).toFixed(2)))));
+    };
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, []);
 
   function resetView() {
     setZoom(1);
@@ -358,6 +365,10 @@ export function ElCanvasViewer({ inspectionId, report, artifacts }: ElCanvasView
   return (
     <div className="canvas-card">
       <div className="canvas-toolbar">
+        <div className="canvas-toolbar-title">
+          <span>EL CAPTURE VIEW</span>
+          <span className="mono">{sourceImg ? `${sourceImg.naturalWidth}×${sourceImg.naturalHeight} px` : "—"}</span>
+        </div>
         <div className="canvas-tools-group">
           <button type="button" className="btn btn-sm btn-quiet" onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))} aria-label="Zoom out">
             <ZoomOut size={14} />
@@ -384,7 +395,6 @@ export function ElCanvasViewer({ inspectionId, report, artifacts }: ElCanvasView
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={() => { setDragging(false); setCursorPx(null); }}
-        onWheel={handleWheel}
       >
         <canvas ref={canvasRef} />
         {(loading || loadError) && (
@@ -403,24 +413,47 @@ export function ElCanvasViewer({ inspectionId, report, artifacts }: ElCanvasView
       </div>
 
       <div className="canvas-controls">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 10, color: "var(--text-muted)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-            <Layers size={12} /> Layers &amp; Display-Only Adjustments
+        <div className="canvas-controls-head">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <Layers size={13} /> Layers &amp; Display-Only Adjustments
           </span>
           <span>Original pixels untouched</span>
         </div>
 
         <div className="layer-toggles">
-          <button type="button" className={`layer-chip ${showGrid ? "active" : ""}`} onClick={() => setShowGrid((v) => !v)}>
+          <button
+            type="button"
+            className={`layer-chip ${showGrid && cellBoxes.length > 0 ? "active" : ""}`}
+            aria-pressed={showGrid && cellBoxes.length > 0}
+            onClick={() => setShowGrid((v) => !v)}
+          >
             Grid (P4) {cellBoxes.length > 0 ? `· ${cellBoxes.length}` : ""}
           </button>
-          <button type="button" className={`layer-chip ${showStructures ? "active" : ""}`} onClick={() => setShowStructures((v) => !v)} disabled={!hasMetallizationHints}>
+          <button
+            type="button"
+            className={`layer-chip ${showStructures && hasMetallizationHints ? "active" : ""}`}
+            aria-pressed={showStructures && hasMetallizationHints}
+            onClick={() => setShowStructures((v) => !v)}
+            disabled={!hasMetallizationHints}
+          >
             Metallization (P4/P9)
           </button>
-          <button type="button" className={`layer-chip ${showBoxes ? "active" : ""}`} onClick={() => setShowBoxes((v) => !v)} disabled={detectionBoxes.length === 0}>
+          <button
+            type="button"
+            className={`layer-chip ${showBoxes && detectionBoxes.length > 0 ? "active" : ""}`}
+            aria-pressed={showBoxes && detectionBoxes.length > 0}
+            onClick={() => setShowBoxes((v) => !v)}
+            disabled={detectionBoxes.length === 0}
+          >
             Boxes (P6) {detectionBoxes.length > 0 ? `· ${detectionBoxes.length}` : ""}
           </button>
-          <button type="button" className={`layer-chip ${showOverlay ? "active" : ""}`} onClick={() => setShowOverlay((v) => !v)} disabled={!imageOverlayArtifact}>
+          <button
+            type="button"
+            className={`layer-chip ${showOverlay && Boolean(imageOverlayArtifact) ? "active" : ""}`}
+            aria-pressed={showOverlay && Boolean(imageOverlayArtifact)}
+            onClick={() => setShowOverlay((v) => !v)}
+            disabled={!imageOverlayArtifact}
+          >
             Mask/Overlay (P7/P13)
           </button>
         </div>

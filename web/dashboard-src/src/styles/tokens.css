@@ -47,4 +47,18 @@
   --radius-lg: 16px;
   --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.03);
   --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.58);
+
+  /* Scoped black monochrome HUD tokens (Inspection Detail reference override) */
+  --hud-bg: #050607;
+  --hud-panel: #0a0c0f;
+  --hud-sunken: #07090b;
+  --hud-surface: #101318;
+  --hud-line: #232830;
+  --hud-line-strong: #343b46;
+  --hud-bracket: rgba(235, 240, 245, 0.78);
+  --hud-text: #f0f3f7;
+  --hud-secondary: #c0c7d0;
+  --hud-muted: #939ca8;
+  --hud-bar: #dce2e9;
+  --hud-bar-track: #151920;
 }
