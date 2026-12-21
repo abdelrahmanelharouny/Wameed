@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
 
-export type Tone = "ok" | "warn" | "bad" | "neutral";
+export type Tone = "ok" | "info" | "warn" | "bad" | "neutral";
 
 export function toneForStatus(value?: string | null): Tone {
   const s = String(value || "").toUpperCase();
-  if (["COMPLETE", "PASS", "OK", "ACTIVE_IN_API", "DELIVERED", "READY_FOR_RELEASE", "MEASURED", "VALID", "ESTIMATED"].includes(s)) {
+  if (["COMPLETE"].includes(s)) {
+    return "info";
+  }
+  if (["PASS", "OK", "ACTIVE_IN_API", "DELIVERED", "READY_FOR_RELEASE", "MEASURED", "VALID", "ESTIMATED"].includes(s)) {
     return "ok";
   }
   if (["PARTIAL", "WARN", "UNCERTAIN", "CALIBRATION_GATED", "HARDWARE_GATED", "LOCAL_DATA_GATED", "EMPIRICAL_PENDING", "EVIDENCE_ATTACHED_UNVALIDATED", "PROCESSING", "RECEIVED"].includes(s)) {
@@ -41,7 +44,7 @@ export function EvidenceStateBanner({
       : Info;
   return (
     <div className={`evidence-banner ${tone === "neutral" ? "" : tone}`}>
-      <Icon size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+      <Icon size={17} style={{ flexShrink: 0, marginTop: 2 }} />
       <div>
         <strong>{title}</strong>
         <span className="banner-body">{children}</span>
