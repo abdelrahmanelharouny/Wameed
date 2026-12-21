@@ -40,7 +40,7 @@ export function AuditAccessView({ identity, onOpenAuth }: AuditAccessViewProps) 
         </div>
       </section>
 
-      <div className="inspections-grid">
+      <div className="audit-grid">
         <section className="panel">
           <div className="section-head">
             <div>

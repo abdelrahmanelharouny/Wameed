@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
 export type Tone = "ok" | "info" | "warn" | "bad" | "neutral";
 
 export function toneForStatus(value?: string | null): Tone {
-  const s = String(value || "").toUpperCase();
+  const s = String(value || "").toUpperCase().replace(/[\s-]+/g, "_");
   if (["COMPLETE"].includes(s)) {
     return "info";
   }

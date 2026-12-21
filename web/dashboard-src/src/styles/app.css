@@ -1435,19 +1435,28 @@ tbody tr.selected {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
+  padding: 6px 11px;
+  border-radius: 0;
   border: 1px solid var(--border-strong);
-  background: var(--bg-elevated);
+  background: var(--bg-sunken);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+
+.layer-chip:hover:not(:disabled) {
+  border-color: var(--text-primary);
+  color: var(--text-primary);
+  background: var(--bg-surface);
 }
 
 .layer-chip.active {
-  border-color: var(--ok-border);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: #edf1f5;
+  background: #edf1f5;
+  color: #050607;
+  font-weight: 700;
 }
 
 /* Evidence Tabs */
@@ -1520,13 +1529,15 @@ tbody tr.selected {
 .kv-grid {
   display: grid;
   grid-template-columns: 145px minmax(0, 1fr);
-  gap: 6px 12px;
-  font-size: 12px;
+  gap: 7px 12px;
+  font-size: 14px;
 }
 
 .kv-grid dt {
   color: var(--text-muted);
   font-weight: 600;
+  font-size: 12px;
+  align-self: center;
 }
 
 .kv-grid dd {
@@ -1535,6 +1546,7 @@ tbody tr.selected {
   min-width: 0;
   overflow-wrap: anywhere;
   word-break: break-word;
+  font-size: 14px;
 }
 
 .kv-grid dd.mono {
@@ -1544,13 +1556,18 @@ tbody tr.selected {
 .sub-card {
   border: 1px solid var(--border);
   background: var(--bg-sunken);
-  border-radius: var(--radius-md);
-  padding: 13px 14px;
+  border-radius: 0;
+  padding: 14px 15px;
 }
 
 .sub-card h4 {
-  margin: 0 0 8px;
-  font-size: 12px;
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--text-primary);
   display: flex;
   align-items: center;
@@ -1635,22 +1652,28 @@ tbody tr.selected {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin-top: 14px;
+  align-items: start;
 }
 
 .compare-image-box {
-  background: var(--bg-canvas);
+  background: #020304;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  height: 240px;
-  display: grid;
-  place-items: center;
+  border-radius: 0;
+  height: 280px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   margin-bottom: 12px;
 }
 
 .compare-image-box img {
+  display: block;
   max-width: 100%;
   max-height: 100%;
+  width: auto;
+  height: auto;
   object-fit: contain;
 }
 
@@ -1659,17 +1682,18 @@ tbody tr.selected {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
+  align-items: start;
 }
 
 .blocker-list {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   padding-left: 18px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-secondary);
   max-height: 260px;
   overflow-y: auto;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 .blocker-list li {
@@ -1678,15 +1702,15 @@ tbody tr.selected {
 
 .phase-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   gap: 10px;
 }
 
 .phase-card {
   border: 1px solid var(--border);
   background: var(--bg-sunken);
-  border-radius: var(--radius-md);
-  padding: 13px;
+  border-radius: 0;
+  padding: 12px 13px;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -1701,18 +1725,27 @@ tbody tr.selected {
 
 .phase-num {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--text-primary);
 }
 
 .phase-card strong {
-  font-size: 13px;
+  font-size: 14px;
+  color: var(--text-primary);
 }
 
 .phase-card small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
+}
+
+/* Audit Workspace */
+.audit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
 }
 
 /* Modal */
@@ -1720,7 +1753,7 @@ tbody tr.selected {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(5, 10, 16, 0.78);
+  background: rgba(2, 3, 4, 0.82);
   backdrop-filter: blur(4px);
   display: grid;
   place-items: center;
@@ -1729,11 +1762,23 @@ tbody tr.selected {
 
 .modal-card {
   width: 100%;
-  max-width: 460px;
-  background: var(--bg-elevated);
+  max-width: 480px;
+  background-color: var(--bg-elevated);
+  background-image:
+    linear-gradient(var(--hud-bracket), var(--hud-bracket)),
+    linear-gradient(var(--hud-bracket), var(--hud-bracket)),
+    linear-gradient(var(--hud-bracket), var(--hud-bracket)),
+    linear-gradient(var(--hud-bracket), var(--hud-bracket)),
+    linear-gradient(var(--hud-bracket), var(--hud-bracket)),
+    linear-gradient(var(--hud-bracket), var(--hud-bracket)),
+    linear-gradient(var(--hud-bracket), var(--hud-bracket)),
+    linear-gradient(var(--hud-bracket), var(--hud-bracket));
+  background-size: 10px 1.5px, 1.5px 10px, 10px 1.5px, 1.5px 10px, 10px 1.5px, 1.5px 10px, 10px 1.5px, 1.5px 10px;
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  padding: 22px;
+  border-radius: 0;
+  padding: 20px;
   box-shadow: var(--shadow-modal);
 }
 
@@ -1801,7 +1846,8 @@ tbody tr.selected {
   .stats-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .compare-grid {
+  .compare-grid,
+  .audit-grid {
     grid-template-columns: 1fr;
   }
 }
