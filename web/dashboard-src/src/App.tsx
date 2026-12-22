@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { GitCompare, KeyRound, LayoutDashboard, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import logoWameed from "./assets/logo-wameed.png";
 import {
   fetchConfigs,
   fetchHealth,
@@ -111,9 +112,9 @@ export function App() {
             setWorkspace("inspections");
           }}
         >
-          <span className="brand-mark">W</span>
+          <img className="brand-logo" src={logoWameed} alt="Wameed" />
           <span className="brand-text">
-            Wameed
+            <span className="sr-only">Wameed</span>
             <small>INSPECTION CONSOLE</small>
           </span>
         </a>
