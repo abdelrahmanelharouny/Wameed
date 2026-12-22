@@ -100,13 +100,27 @@ code, .mono {
   font-size: 16px;
 }
 
+.brand-logo {
+  height: 28px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.brand-text {
+  padding-left: 11px;
+  border-left: 1px solid var(--border-strong);
+}
+
 .brand-text small {
   display: block;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
   color: var(--text-muted);
-  margin-top: 1px;
+  margin-top: 0;
+  line-height: 1.2;
 }
 
 .nav-tabs {
@@ -713,6 +727,12 @@ tbody tr.selected {
    Color is strictly reserved for status badges & warning/error banners.
    ========================================================================= */
 .detail-hud {
+  --hud-gold: #D9A44F;
+  --hud-red: #DF4945;
+  --hud-blue: #4C8DFF;
+  --hud-green: var(--ok);
+  --hud-grey: #939ca8;
+  --hud-card-text: #F2EFE7;
   margin-top: 20px;
   padding: 14px;
   border: 1px solid var(--hud-line-strong);
@@ -1291,14 +1311,91 @@ tbody tr.selected {
   color: var(--ok);
 }
 
-.detail-hud .badge {
-  border-radius: 2px;
+.hud-state-card {
+  border: 1.5px solid var(--hud-gold);
+  border-radius: 0;
+  background: #090C12;
+  padding: 14px 16px;
 }
 
-.detail-hud .badge:not(.ok):not(.warn):not(.bad):not(.info) {
-  background: var(--hud-surface);
-  border-color: var(--hud-line-strong);
-  color: var(--hud-secondary);
+.hud-state-card.measured {
+  border-color: var(--hud-green);
+}
+
+.hud-state-label {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--hud-grey);
+}
+
+.hud-state-heading {
+  margin: 0 0 2px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: var(--hud-card-text);
+}
+
+.hud-state-value {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.15;
+  color: var(--hud-gold);
+  overflow-wrap: anywhere;
+}
+
+.hud-state-card.measured .hud-state-value {
+  color: var(--hud-green);
+}
+
+.detail-hud .badge {
+  border-radius: 0;
+  border-width: 1.5px;
+  border-style: solid;
+  border-color: var(--hud-grey);
+  background: transparent;
+  color: var(--hud-grey);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.25;
+  padding: 3px 8px;
+  transform: none;
+}
+
+.detail-hud .badge.info {
+  background: transparent;
+  border-color: var(--hud-blue);
+  color: var(--hud-blue);
+}
+
+.detail-hud .badge.ok {
+  background: transparent;
+  border-color: var(--hud-green);
+  color: var(--hud-green);
+}
+
+.detail-hud .badge.warn {
+  background: transparent;
+  border-color: var(--hud-gold);
+  color: var(--hud-gold);
+}
+
+.detail-hud .badge.bad {
+  background: transparent;
+  border-color: var(--hud-red);
+  color: var(--hud-red);
 }
 
 .detail-hud :focus-visible {

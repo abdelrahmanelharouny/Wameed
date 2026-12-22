@@ -99,6 +99,7 @@ export function InspectionDetail({ inspection, identity, onClose }: InspectionDe
   const segmentation = report?.segmentation ?? null;
   const geometry = report?.geometry ?? null;
   const electrical = report?.electrical_diagnostics ?? null;
+  const electricalState = electrical?.electrical_state ?? "NOT_MEASURED";
   const hasElectricalEvidence = artifacts.some((a) => a.kind === "electrical_evidence");
 
   return (
@@ -277,8 +278,13 @@ export function InspectionDetail({ inspection, identity, onClose }: InspectionDe
           </div>
         </div>
 
-        {/* RIGHT RAIL: 5-Tab Evidence Inspector */}
+        {/* RIGHT RAIL: Electrical State Card + 5-Tab Evidence Inspector */}
         <aside className="hud-rail hud-rail-right">
+          <div className={`hud-state-card ${electricalState === "MEASURED" ? "measured" : ""}`}>
+            <p className="hud-state-label">GATE OUTPUT</p>
+            <p className="hud-state-heading">ELECTRICAL STATE =</p>
+            <p className="hud-state-value mono">{electricalState}</p>
+          </div>
           <div className="hud-card hud-inspector-card">
             <div className="hud-tab-bar" role="tablist" aria-label="Inspection evidence tabs">
               {([
@@ -488,7 +494,7 @@ export function InspectionDetail({ inspection, identity, onClose }: InspectionDe
                 <div className="hud-sub-card">
                   <div className="hud-sub-head">
                     <span>Phase 9 — Electrical Connectivity</span>
-                    <StatusBadge label={electrical?.electrical_state ?? "NOT_MEASURED"} tone={electrical?.electrical_state === "MEASURED" ? "ok" : "warn"} />
+                    <StatusBadge label={electricalState} />
                   </div>
                   <EvidenceStateBanner
                     tone={electrical?.electrical_state === "MEASURED" ? "ok" : "warn"}
@@ -509,7 +515,6 @@ export function InspectionDetail({ inspection, identity, onClose }: InspectionDe
                           ? "ESTIMATED"
                           : "NOT_ESTIMABLE"
                       }
-                      tone="warn"
                     />
                   </div>
                   {electrical?.power_loss?.status === "ESTIMATED" && electrical.power_loss.calibration_metadata ? (
