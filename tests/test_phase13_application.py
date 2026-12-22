@@ -206,3 +206,56 @@ def test_api_authentication_dashboard_upload_artifacts_and_exports(tmp_path):
         websocket.send_json({"token": VIEWER})
         first_event = websocket.receive_json()
         assert first_event["event_type"] == "INSPECTION_RECEIVED"
+
+
+def test_api_me_and_system_gates_endpoints(tmp_path):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+
+    app = create_app(
+        storage_dir=tmp_path / "data",
+        config_root=REPO / "configs" / "imaging",
+        tokens={VIEWER: "viewer", OPERATOR: "operator", ADMIN: "admin"},
+        max_upload_bytes=2_000_000,
+    )
+    client = TestClient(app)
+
+    assert client.get("/api/v1/me").status_code == 401
+    assert client.get("/api/v1/system/gates").status_code == 401
+
+    viewer_me = client.get("/api/v1/me", headers={"Authorization": f"Bearer {VIEWER}"})
+    assert viewer_me.status_code == 200
+    assert viewer_me.json() == {
+        "actor": "api:viewer",
+        "role": "viewer",
+        "permissions": {
+            "can_view": True,
+            "can_upload": False,
+            "can_attach_artifacts": False,
+            "can_verify_audit": False,
+        },
+    }
+
+    operator_me = client.get("/api/v1/me", headers={"Authorization": f"Bearer {OPERATOR}"})
+    assert operator_me.status_code == 200
+    assert operator_me.json()["permissions"]["can_upload"] is True
+    assert operator_me.json()["permissions"]["can_attach_artifacts"] is True
+    assert operator_me.json()["permissions"]["can_verify_audit"] is False
+
+    admin_me = client.get("/api/v1/me", headers={"Authorization": f"Bearer {ADMIN}"})
+    assert admin_me.status_code == 200
+    assert admin_me.json()["permissions"]["can_verify_audit"] is True
+
+    gates_response = client.get(
+        "/api/v1/system/gates", headers={"Authorization": f"Bearer {VIEWER}"}
+    )
+    assert gates_response.status_code == 200
+    body = gates_response.json()
+    assert body["phase_count"] == 17
+    assert [p["id"] for p in body["phases"]] == list(range(17))
+    assert body["pilot_gate"]["status"] in {"BLOCKED", "UNAVAILABLE"}
+    assert body["release_gate"]["status"] in {"BLOCKED", "UNAVAILABLE"}
+    assert str(REPO) not in gates_response.text
+    assert REPO.as_posix() not in gates_response.text
+    assert "active_checkpoint" in body["inference"]

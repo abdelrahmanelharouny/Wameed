@@ -1,0 +1,66 @@
+:root {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  /* Pitch-black monochrome HUD palette (style-reference-hud.jpg override) */
+  --bg-base: #050607;
+  --bg-elevated: #0a0c0f;
+  --bg-surface: #101318;
+  --bg-sunken: #07090b;
+  --bg-hover: #141820;
+  --bg-canvas: #020304;
+
+  --border: #232830;
+  --border-strong: #343b46;
+  --border-accent: #edf1f5;
+
+  --text-primary: #f0f3f7;
+  --text-secondary: #c0c7d0;
+  --text-muted: #939ca8;
+
+  /* Monochrome UI controls — color reserved strictly for status & warnings */
+  --accent: #edf1f5;
+  --accent-hover: #ffffff;
+  --accent-ink: #050607;
+  --accent-soft: #171b22;
+
+  /* Semantic tones: COMPLETE uses info (processed), PASS uses ok (quality verified) */
+  --info: #8ec5e8;
+  --info-bg: #132c3d;
+  --info-border: #2a5673;
+
+  --ok: #88dfc4;
+  --ok-bg: #153934;
+  --ok-border: #2d6b61;
+
+  --warn: #f1cd8b;
+  --warn-bg: #3b2f1a;
+  --warn-border: #6a5328;
+
+  --bad: #ff9e96;
+  --bad-bg: #3d2122;
+  --bad-border: #6d3638;
+
+  --neutral-bg: #141820;
+  --neutral-border: #303742;
+
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.65);
+
+  /* Scoped black monochrome HUD tokens (shared with Inspection Detail) */
+  --hud-bg: #050607;
+  --hud-panel: #0a0c0f;
+  --hud-sunken: #07090b;
+  --hud-surface: #101318;
+  --hud-line: #232830;
+  --hud-line-strong: #343b46;
+  --hud-bracket: rgba(235, 240, 245, 0.78);
+  --hud-text: #f0f3f7;
+  --hud-secondary: #c0c7d0;
+  --hud-muted: #939ca8;
+  --hud-bar: #dce2e9;
+  --hud-bar-track: #151920;
+}
